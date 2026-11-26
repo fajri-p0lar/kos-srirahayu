@@ -2,15 +2,10 @@ import React, { useState } from 'react';
 import {
   ShieldCheck,
   Lock,
-  User,
-  Phone,
-  KeyRound,
   Eye,
   EyeOff,
-  AlertCircle,
   CheckCircle2,
-  Sparkles,
-  Building2
+  Sparkles
 } from 'lucide-react';
 
 export default function AdminSetupModal({ isOpen, onCompleteSetup }) {
@@ -48,9 +43,12 @@ export default function AdminSetupModal({ isOpen, onCompleteSetup }) {
     const adminAccount = {
       id: `admin-${Date.now()}`,
       fullName: fullName.trim(),
-      username: username.trim(),
+      username: username.trim().toLowerCase(),
       phone: phone.trim(),
+      password,
       role: 'admin',
+      status: 'active',
+      hasPassword: true,
       createdAt: new Date().toISOString()
     };
 
@@ -68,14 +66,14 @@ export default function AdminSetupModal({ isOpen, onCompleteSetup }) {
 
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 text-xs font-bold border border-blue-400/30 mb-1.5">
             <Sparkles size={12} />
-            <span>Inisialisasi Awal • Kebijakan Zero-Data</span>
+            <span>Inisialisasi Awal • Panel Pengelola</span>
           </div>
 
           <h2 style={{ fontSize: '1.15rem', fontWeight: 800, margin: 0, color: '#ffffff', letterSpacing: '-0.02em' }}>
             Setup Akun Administrator Utama
           </h2>
           <p style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.25rem', lineHeight: 1.4 }}>
-            Sistem Informasi Manajemen & Pembayaran <strong>Kos Srirahayu</strong>
+            Sistem Informasi Manajemen &amp; Pembayaran <strong>Kos Srirahayu</strong>
           </p>
         </div>
 
@@ -83,7 +81,7 @@ export default function AdminSetupModal({ isOpen, onCompleteSetup }) {
         <div style={{ padding: '0.65rem 1.25rem', background: '#f8fafc', borderBottom: '1px solid #e2e8f0', fontSize: '0.75rem', color: '#475569', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <Lock size={14} className="text-primary shrink-0" />
           <span>
-            Database dimulai dalam keadaan <strong>kosong tanpa dummy</strong>. Akun ini memiliki kewenangan penuh menginput data asli.
+            Akun ini terdaftar sebagai <strong>Administrator Utama</strong> dan terhubung langsung ke modul Manajemen Pengguna.
           </span>
         </div>
 

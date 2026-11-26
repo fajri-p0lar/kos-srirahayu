@@ -1,15 +1,10 @@
 import React from 'react';
-import { 
-  BedDouble, 
-  User, 
-  MapPin, 
-  CheckCircle2, 
-  Clock, 
-  AlertTriangle, 
-  Edit3, 
-  Trash2, 
-  Eye, 
-  MoreVertical 
+import {
+  BedDouble,
+  User,
+  Edit3,
+  Trash2,
+  Eye
 } from 'lucide-react';
 import { formatRupiah, getRoomStatusBadge } from '../../utils/formatters';
 

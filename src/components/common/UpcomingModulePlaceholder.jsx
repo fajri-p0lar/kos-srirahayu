@@ -1,5 +1,5 @@
 import React from 'react';
-import { Clock, ShieldAlert, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { Clock, ArrowLeft, CheckCircle2 } from 'lucide-react';
 
 export default function UpcomingModulePlaceholder({ moduleId, onBackToDashboard }) {
   const moduleMap = {

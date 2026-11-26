@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { X, CheckCircle2, Wallet, CreditCard, Banknote, Building2, Calendar } from 'lucide-react';
-import { formatRupiah, formatDateIndo } from '../../utils/formatters';
+import React, { useState } from 'react';
+import { X, CheckCircle2, Wallet, CreditCard, Banknote, Building2 } from 'lucide-react';
+import { formatRupiah, getTodayIso } from '../../utils/formatters';
 
 const PAYMENT_METHODS = [
   { id: 'transfer-bca', label: 'Transfer BCA', icon: Building2 },
@@ -17,16 +17,8 @@ export default function PaymentConfirmModal({
   tenant
 }) {
   const [paymentMethod, setPaymentMethod] = useState('');
-  const [paymentDate, setPaymentDate] = useState('');
+  const [paymentDate, setPaymentDate] = useState(() => getTodayIso());
   const [notes, setNotes] = useState('');
-
-  useEffect(() => {
-    if (isOpen && billing) {
-      setPaymentMethod('');
-      setPaymentDate(new Date().toISOString().split('T')[0]);
-      setNotes('');
-    }
-  }, [isOpen, billing]);
 
   if (!isOpen || !billing) return null;
 

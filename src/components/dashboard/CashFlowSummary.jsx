@@ -1,5 +1,5 @@
 import React from 'react';
-import { TrendingUp, ArrowDownRight, ArrowUpRight, DollarSign, Wallet } from 'lucide-react';
+import { TrendingUp, ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import { formatRupiah } from '../../utils/formatters';
 
 export default function CashFlowSummary({ billings, expenses, history }) {
@@ -15,8 +15,8 @@ export default function CashFlowSummary({ billings, expenses, history }) {
   const netIncome = totalCollected - totalExpense;
 
   // Max value for chart scaling
-  const maxVal = history && history.length > 0 
-    ? Math.max(...history.map(h => Math.max(h.income, h.expense)), 1) * 1.15 
+  const maxVal = history && history.length > 0
+    ? Math.max(...history.map(h => Math.max(h.income, h.expense)), 1) * 1.15
     : 1000000;
 
   return (
@@ -89,7 +89,7 @@ export default function CashFlowSummary({ billings, expenses, history }) {
               <TrendingUp size={36} className="mx-auto text-slate-400 mb-2" />
               <h4 className="font-bold text-slate-800 text-sm">Belum Ada Riwayat Transaksi</h4>
               <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">
-                Database dimulai dalam keadaan kosong (Zero-Data). Grafik tren arus kas akan otomatis terisi saat pembayaran tagihan dan pengeluaran operasional dicatat.
+                Grafik tren arus kas akan otomatis terisi saat pembayaran tagihan dan pengeluaran operasional dicatat.
               </p>
             </div>
           ) : (
@@ -101,15 +101,15 @@ export default function CashFlowSummary({ billings, expenses, history }) {
                 return (
                   <div key={idx} className="chart-column">
                     <div className="bars-pair">
-                      <div 
-                        className="bar-income" 
+                      <div
+                        className="bar-income"
                         style={{ height: `${incomeHeight}%` }}
                         title={`Pemasukan: ${formatRupiah(item.income)}`}
                       >
                         <span className="bar-tooltip">{formatRupiah(item.income)}</span>
                       </div>
-                      <div 
-                        className="bar-expense" 
+                      <div
+                        className="bar-expense"
                         style={{ height: `${expenseHeight}%` }}
                         title={`Pengeluaran: ${formatRupiah(item.expense)}`}
                       >

@@ -1,0 +1,521 @@
+import React, { useState } from 'react';
+import {
+  X,
+  ShieldCheck,
+  Lock,
+  User,
+  Eye,
+  EyeOff,
+  LogIn,
+  KeyRound,
+  Phone,
+  ArrowLeft,
+  CheckCircle2,
+  MessageCircle,
+} from 'lucide-react';
+
+function normalizePhone(phone = '') {
+  return String(phone).replace(/\D/g, '').replace(/^62/, '0');
+}
+
+export default function LoginModal({
+  isOpen,
+  onClose,
+  users = [],
+  onLoginSuccess,
+  onResetPassword,
+}) {
+  const [mode, setMode] = useState('login'); // 'login' | 'forgot-verify' | 'forgot-reset'
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+
+  // State Lupa Kata Sandi Admin/Owner
+  const [recoveryIdentity, setRecoveryIdentity] = useState('');
+  const [recoveryPhone, setRecoveryPhone] = useState('');
+  const [verifiedUser, setVerifiedUser] = useState(null);
+  const [generatedOtp, setGeneratedOtp] = useState('');
+  const [otpInput, setOtpInput] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+
+  if (!isOpen) return null;
+
+  const activeStaffUsers = users.filter(
+    (u) => u.status !== 'inactive' && (u.role === 'admin' || u.role === 'owner')
+  );
+
+  const handleLoginSubmit = (e) => {
+    e.preventDefault();
+    setSuccessMsg('');
+    const cleanInput = username.trim().toLowerCase();
+    if (!cleanInput || !password) {
+      setError('Username / email dan kata sandi wajib diisi.');
+      return;
+    }
+
+    const matchedUser = users.find(
+      (u) =>
+        u.username?.toLowerCase() === cleanInput ||
+        (u.email && u.email.toLowerCase() === cleanInput)
+    );
+
+    if (!matchedUser) {
+      setError('Akun tidak ditemukan.');
+      return;
+    }
+
+    if (matchedUser.status === 'inactive') {
+      setError('Akun sedang dinonaktifkan.');
+      return;
+    }
+
+    // Proteksi agar pelanggan/penghuni tidak bisa login lewat portal pengelola
+    if (matchedUser.role !== 'admin' && matchedUser.role !== 'owner') {
+      setError('Akses ditolak: Halaman ini khusus Pengelola (Admin) dan Pemilik (Owner).');
+      return;
+    }
+
+    const expectedPass = matchedUser.password || '123456';
+    if (password !== expectedPass) {
+      setError('Kata sandi salah. Silakan coba lagi atau gunakan "Lupa Kata Sandi".');
+      return;
+    }
+
+    setError('');
+    onLoginSuccess(matchedUser);
+  };
+
+  const handleVerifyRecovery = (e) => {
+    e.preventDefault();
+    setError('');
+    const cleanId = recoveryIdentity.trim().toLowerCase();
+    const cleanPhone = normalizePhone(recoveryPhone);
+
+    if (!cleanId || !cleanPhone) {
+      setError('Masukkan username/email dan nomor WhatsApp terdaftar.');
+      return;
+    }
+
+    const matched = activeStaffUsers.find(
+      (u) =>
+        (u.username?.toLowerCase() === cleanId ||
+          (u.email && u.email.toLowerCase() === cleanId)) &&
+        normalizePhone(u.phone) === cleanPhone
+    );
+
+    if (!matched) {
+      setError('Data tidak cocok. Pastikan username/email dan nomor WhatsApp Admin benar.');
+      return;
+    }
+
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    setVerifiedUser(matched);
+    setGeneratedOtp(otp);
+    setOtpInput('');
+    setNewPassword('');
+    setConfirmNewPassword('');
+    setMode('forgot-reset');
+  };
+
+  const handleConfirmResetPassword = (e) => {
+    e.preventDefault();
+    setError('');
+
+    if (otpInput.trim() !== generatedOtp) {
+      setError('Kode verifikasi (OTP) tidak sesuai.');
+      return;
+    }
+
+    if (!newPassword || newPassword.length < 6) {
+      setError('Kata sandi baru minimal 6 karakter.');
+      return;
+    }
+
+    if (newPassword !== confirmNewPassword) {
+      setError('Konfirmasi kata sandi baru tidak cocok.');
+      return;
+    }
+
+    onResetPassword?.(verifiedUser.id, newPassword);
+    setUsername(verifiedUser.username);
+    setPassword('');
+    setMode('login');
+    setSuccessMsg(
+      `Kata sandi untuk @${verifiedUser.username} berhasil diperbarui. Silakan login dengan kata sandi baru.`
+    );
+    setVerifiedUser(null);
+    setGeneratedOtp('');
+  };
+
+  const switchToForgot = () => {
+    setError('');
+    setSuccessMsg('');
+    setRecoveryIdentity(username);
+    setRecoveryPhone('');
+    setMode('forgot-verify');
+  };
+
+  const backToLogin = () => {
+    setError('');
+    setMode('login');
+  };
+
+  const waOtpUrl = verifiedUser
+    ? `https://wa.me/${normalizePhone(verifiedUser.phone).replace(/^0/, '62')}?text=${encodeURIComponent(
+        `Kode verifikasi reset kata sandi Admin Kos Srirahayu untuk @${verifiedUser.username}: ${generatedOtp}`
+      )}`
+    : '#';
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '460px' }}>
+        <div
+          style={{
+            background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+            padding: '1.25rem 1.5rem',
+            color: '#fff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <div
+              style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '10px',
+                background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {mode === 'login' ? <ShieldCheck size={22} /> : <KeyRound size={22} />}
+            </div>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800 }}>
+                {mode === 'login'
+                  ? 'Login Panel Pengelola'
+                  : 'Lupa Kata Sandi Admin'}
+              </h3>
+              <p style={{ margin: 0, fontSize: '0.75rem', color: '#94a3b8' }}>
+                {mode === 'login'
+                  ? 'Khusus Administrator & Pemilik Kos Srirahayu'
+                  : 'Pemulihan akses akun Admin / Owner terverifikasi'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn-icon"
+            onClick={onClose}
+            style={{ color: '#cbd5e1' }}
+            title="Tutup"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* ===== FORM 1: LOGIN ADMIN / OWNER ===== */}
+        {mode === 'login' && (
+          <form onSubmit={handleLoginSubmit}>
+            <div className="modal-body" style={{ padding: '1.5rem' }}>
+              {successMsg && (
+                <div
+                  style={{
+                    padding: '0.65rem 0.875rem',
+                    background: 'var(--emerald-50)',
+                    border: '1px solid var(--emerald-100)',
+                    borderRadius: 'var(--radius-md)',
+                    color: 'var(--emerald-700)',
+                    fontSize: '0.8125rem',
+                    fontWeight: 600,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                  }}
+                >
+                  <CheckCircle2 size={16} className="shrink-0" />
+                  <span>{successMsg}</span>
+                </div>
+              )}
+
+              {error && (
+                <div
+                  style={{
+                    padding: '0.65rem 0.875rem',
+                    background: 'var(--rose-50)',
+                    border: '1px solid var(--rose-100)',
+                    borderRadius: 'var(--radius-md)',
+                    color: 'var(--rose-700)',
+                    fontSize: '0.8125rem',
+                    fontWeight: 600,
+                  }}
+                >
+                  {error}
+                </div>
+              )}
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="login-username">
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <User size={14} /> Username atau Email
+                  </span>
+                </label>
+                <input
+                  id="login-username"
+                  type="text"
+                  className="form-input"
+                  placeholder="Masukkan username atau email admin..."
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  autoFocus
+                />
+              </div>
+
+              <div className="form-group">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <label className="form-label" htmlFor="login-password" style={{ marginBottom: 0 }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                      <Lock size={14} /> Kata Sandi
+                    </span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={switchToForgot}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: 'var(--primary-600)',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      fontFamily: 'inherit',
+                    }}
+                  >
+                    Lupa Kata Sandi?
+                  </button>
+                </div>
+                <div className="relative" style={{ marginTop: '0.35rem' }}>
+                  <input
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    className="form-input"
+                    placeholder="Masukkan kata sandi..."
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    onClick={() => setShowPassword(!showPassword)}
+                  >
+                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="modal-footer">
+              <button type="button" className="btn btn-secondary" onClick={onClose}>
+                Batal
+              </button>
+              <button type="submit" className="btn btn-primary">
+                <LogIn size={16} />
+                <span>Masuk Pengelola</span>
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* ===== FORM 2: VERIFIKASI IDENTITAS ADMIN ===== */}
+        {mode === 'forgot-verify' && (
+          <form onSubmit={handleVerifyRecovery}>
+            <div className="modal-body" style={{ padding: '1.5rem' }}>
+              <p style={{ fontSize: '0.8125rem', color: 'var(--slate-600)' }}>
+                Masukkan <strong>Username / Email</strong> dan <strong>Nomor WhatsApp terdaftar</strong> akun Admin atau Owner untuk memverifikasi identitas Anda.
+              </p>
+
+              {error && (
+                <div
+                  style={{
+                    padding: '0.65rem 0.875rem',
+                    background: 'var(--rose-50)',
+                    border: '1px solid var(--rose-100)',
+                    borderRadius: 'var(--radius-md)',
+                    color: 'var(--rose-700)',
+                    fontSize: '0.8125rem',
+                    fontWeight: 600,
+                  }}
+                >
+                  {error}
+                </div>
+              )}
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="rec-identity">
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <User size={14} /> Username atau Email Admin
+                  </span>
+                </label>
+                <input
+                  id="rec-identity"
+                  type="text"
+                  className="form-input"
+                  placeholder="Contoh: fajri atau rahmattulohfajri@gmail.com"
+                  value={recoveryIdentity}
+                  onChange={(e) => setRecoveryIdentity(e.target.value)}
+                  autoFocus
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="rec-phone">
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <Phone size={14} /> Nomor WhatsApp Terdaftar
+                  </span>
+                </label>
+                <input
+                  id="rec-phone"
+                  type="text"
+                  className="form-input"
+                  placeholder="08xxxxxxxxxx"
+                  value={recoveryPhone}
+                  onChange={(e) => setRecoveryPhone(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="modal-footer">
+              <button type="button" className="btn btn-secondary" onClick={backToLogin}>
+                <ArrowLeft size={15} />
+                <span>Kembali</span>
+              </button>
+              <button type="submit" className="btn btn-primary">
+                <KeyRound size={15} />
+                <span>Verifikasi Akun</span>
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* ===== FORM 3: OTP & RESET KATA SANDI BARU ===== */}
+        {mode === 'forgot-reset' && verifiedUser && (
+          <form onSubmit={handleConfirmResetPassword}>
+            <div className="modal-body" style={{ padding: '1.5rem' }}>
+              <div
+                style={{
+                  padding: '0.75rem 0.9rem',
+                  background: '#eff6ff',
+                  border: '1px solid #bfdbfe',
+                  borderRadius: 'var(--radius-md)',
+                  fontSize: '0.8rem',
+                  color: '#1e40af',
+                }}
+              >
+                <div style={{ fontWeight: 700, marginBottom: '0.25rem' }}>
+                  Akun Terverifikasi: {verifiedUser.fullName} (@{verifiedUser.username})
+                </div>
+                <div>
+                  Kode verifikasi (OTP): <strong style={{ fontSize: '0.95rem', letterSpacing: '0.1em' }}>{generatedOtp}</strong>
+                </div>
+                <a
+                  href={waOtpUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.3rem',
+                    marginTop: '0.35rem',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    color: '#047857',
+                  }}
+                >
+                  <MessageCircle size={13} />
+                  Kirim kode OTP ke WhatsApp ({verifiedUser.phone})
+                </a>
+              </div>
+
+              {error && (
+                <div
+                  style={{
+                    padding: '0.65rem 0.875rem',
+                    background: 'var(--rose-50)',
+                    border: '1px solid var(--rose-100)',
+                    borderRadius: 'var(--radius-md)',
+                    color: 'var(--rose-700)',
+                    fontSize: '0.8125rem',
+                    fontWeight: 600,
+                  }}
+                >
+                  {error}
+                </div>
+              )}
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="rec-otp">
+                  <span>Kode Verifikasi 6 Digit</span>
+                </label>
+                <input
+                  id="rec-otp"
+                  type="text"
+                  className="form-input"
+                  placeholder="Masukkan 6 digit kode OTP"
+                  maxLength={6}
+                  value={otpInput}
+                  onChange={(e) => setOtpInput(e.target.value)}
+                  autoFocus
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="form-group">
+                  <label className="form-label" htmlFor="rec-new-pass">
+                    <span>Kata Sandi Baru</span>
+                  </label>
+                  <input
+                    id="rec-new-pass"
+                    type="password"
+                    className="form-input"
+                    placeholder="Min. 6 karakter"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="rec-confirm-pass">
+                    <span>Ulangi Sandi Baru</span>
+                  </label>
+                  <input
+                    id="rec-confirm-pass"
+                    type="password"
+                    className="form-input"
+                    placeholder="Ketik ulang sandi"
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="modal-footer">
+              <button type="button" className="btn btn-secondary" onClick={backToLogin}>
+                Batal
+              </button>
+              <button type="submit" className="btn btn-primary">
+                <CheckCircle2 size={15} />
+                <span>Simpan Kata Sandi Baru</span>
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}

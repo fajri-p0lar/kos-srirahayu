@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { X, BedDouble, AlertCircle, Check } from 'lucide-react';
 import { formatRupiah } from '../../utils/formatters';
 
@@ -10,40 +10,31 @@ export default function RoomFormModal({
   roomTypes,
   existingRooms
 }) {
-  const [formData, setFormData] = useState({
-    number: '',
-    floor: 1,
-    typeId: roomTypes[0]?.id || '',
-    status: 'available',
-    notes: ''
-  });
-
-  const [errors, setErrors] = useState({});
-
-  useEffect(() => {
+  const [formData, setFormData] = useState(() => {
     if (editingRoom) {
-      setFormData({
+      return {
         number: editingRoom.number || '',
         floor: editingRoom.floor || 1,
         typeId: editingRoom.typeId || (roomTypes[0]?.id || ''),
         status: editingRoom.status || 'available',
         notes: editingRoom.notes || ''
-      });
-    } else {
-      // Propose next room number
-      const nextNum = existingRooms.length > 0 
-        ? String(Math.max(...existingRooms.map(r => parseInt(r.number, 10) || 100)) + 1)
-        : '107';
-      setFormData({
-        number: nextNum,
-        floor: nextNum.startsWith('2') ? 2 : 1,
-        typeId: roomTypes[0]?.id || '',
-        status: 'available',
-        notes: ''
-      });
+      };
     }
-    setErrors({});
-  }, [editingRoom, isOpen, roomTypes, existingRooms]);
+    const maxNum = existingRooms.reduce((max, r) => {
+      const parsed = parseInt(r.number, 10);
+      return Number.isNaN(parsed) ? max : Math.max(max, parsed);
+    }, 0);
+    const nextNum = String(maxNum + 1);
+    return {
+      number: nextNum,
+      floor: nextNum.startsWith('2') && nextNum.length >= 3 ? 2 : 1,
+      typeId: roomTypes[0]?.id || '',
+      status: 'available',
+      notes: ''
+    };
+  });
+
+  const [errors, setErrors] = useState({});
 
   if (!isOpen) return null;
 
@@ -131,7 +122,7 @@ export default function RoomFormModal({
                 {errors.number ? (
                   <span className="form-error">{errors.number}</span>
                 ) : (
-                  <span className="form-hint">Format 3 digit (1xx = Lantai 1, 2xx = Lantai 2)</span>
+                  <span className="form-hint">Contoh penomoran: 1–10 atau kode kamar unik lainnya</span>
                 )}
               </div>
 

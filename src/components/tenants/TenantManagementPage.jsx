@@ -1,13 +1,13 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Users, BedDouble, Receipt, Wallet, AlertTriangle, CheckCircle2,
-  Plus, Search, Edit3, Trash2, Eye, X, Phone, Calendar, UserX,
-  Clock, TrendingUp, FileText
+  Plus, Search, Edit3, Trash2, X, Phone, Calendar, UserX,
+  TrendingUp, FileText, LogOut
 } from 'lucide-react';
 import TenantFormModal from './TenantFormModal';
 import BillingFormModal from './BillingFormModal';
 import PaymentConfirmModal from './PaymentConfirmModal';
-import { formatRupiah, formatDateIndo, getStatusBillingBadge } from '../../utils/formatters';
+import { formatRupiah, formatDateIndo, getStatusBillingBadge, getTodayIso } from '../../utils/formatters';
 import './TenantManagement.css';
 
 export default function TenantManagementPage({
@@ -22,6 +22,7 @@ export default function TenantManagementPage({
   const [activeTab, setActiveTab] = useState('tenants'); // 'tenants' | 'billings' | 'history'
   const [searchQuery, setSearchQuery] = useState('');
   const [billingFilter, setBillingFilter] = useState('all');
+  const [tenantFilter, setTenantFilter] = useState('all'); // 'all' | 'active' | 'moved_out'
 
   // Modal states
   const [isTenantModalOpen, setIsTenantModalOpen] = useState(false);
@@ -37,6 +38,7 @@ export default function TenantManagementPage({
 
   /* ============ KPI Stats ============ */
   const activeTenants = tenants.filter((t) => t.status === 'active');
+  const movedOutTenants = tenants.filter((t) => t.status === 'moved_out');
   const occupiedRooms = rooms.filter((r) => r.status === 'occupied').length;
   const pendingBillings = billings.filter((b) => b.status === 'pending');
   const paidBillings = billings.filter((b) => b.status === 'paid');
@@ -46,12 +48,18 @@ export default function TenantManagementPage({
 
   /* ============ Filtered Tenants ============ */
   const filteredTenants = useMemo(() => {
-    if (!searchQuery.trim()) return activeTenants;
+    let list = tenants;
+    if (tenantFilter === 'active') {
+      list = list.filter((t) => t.status === 'active');
+    } else if (tenantFilter === 'moved_out') {
+      list = list.filter((t) => t.status === 'moved_out');
+    }
+    if (!searchQuery.trim()) return list;
     const q = searchQuery.toLowerCase();
-    return activeTenants.filter(
+    return list.filter(
       (t) => t.name.toLowerCase().includes(q) || t.phone.includes(q)
     );
-  }, [activeTenants, searchQuery]);
+  }, [tenants, tenantFilter, searchQuery]);
 
   /* ============ Filtered Billings ============ */
   const filteredBillings = useMemo(() => {
@@ -70,34 +78,38 @@ export default function TenantManagementPage({
 
   /* ============ Payment History ============ */
   const paymentHistory = useMemo(() => {
-    return paidBillings
+    return billings
+      .filter((b) => b.status === 'paid')
       .sort((a, b) => new Date(b.paymentDate || b.createdAt) - new Date(a.paymentDate || a.createdAt));
-  }, [paidBillings]);
+  }, [billings]);
 
   /* ============ Handlers ============ */
 
-  // Sinkronisasi status kamar dengan perubahan data penghuni
-  const syncRoomStatus = (updatedTenants, context = {}) => {
-    const updatedRooms = rooms.map((room) => {
-      // Cari tenant yang menempati kamar ini
-      const assignedTenant = updatedTenants.find(
-        (t) => t.roomId === room.id && t.status === 'active'
-      );
-      if (assignedTenant) {
-        return { ...room, status: 'occupied', tenantId: assignedTenant.id };
+  // Checkout penghuni (tandai sudah keluar, kosongkan kamar, pertahankan riwayat/tunggakan tagihan)
+  const handleCheckoutTenant = (tenant) => {
+    const room = rooms.find((r) => r.id === tenant.roomId);
+    const today = getTodayIso();
+    const updatedTenants = tenants.map((t) => {
+      if (t.id === tenant.id) {
+        return {
+          ...t,
+          status: 'moved_out',
+          roomId: null,
+          lastRoomNumber: room?.number || t.lastRoomNumber || '-',
+          leaseEnd: today,
+        };
       }
-      // Jika tidak ada tenant aktif dan kamar sedang occupied, kembalikan ke available
-      if (room.status === 'occupied' && !room.tenantId) return room;
-      // Cek apakah tenant lama masih ada
-      const oldTenantStillThere = updatedTenants.find(
-        (t) => t.id === room.tenantId && t.status === 'active' && t.roomId === room.id
-      );
-      if (!oldTenantStillThere && room.status === 'occupied') {
-        return { ...room, status: 'available', tenantId: null };
-      }
-      return room;
+      return t;
     });
-    onUpdateRooms(updatedRooms);
+    onUpdateTenants(updatedTenants);
+
+    if (room) {
+      const updatedRooms = rooms.map((r) =>
+        r.id === room.id ? { ...r, status: 'available', tenantId: null } : r
+      );
+      onUpdateRooms(updatedRooms);
+    }
+    showToast(`Penghuni "${tenant.name}" ditandai sudah keluar. Kamar ${room?.number || ''} kini tersedia.`);
   };
 
   // Simpan tenant (tambah/edit)
@@ -180,22 +192,17 @@ export default function TenantManagementPage({
     showToast(`Pembayaran ${bill?.invoiceNumber} dikonfirmasi lunas`);
   };
 
-  // Update status tagihan yang overdue (sederhana: check due date)
-  const checkOverdue = () => {
+  // Auto-check tagihan overdue secara aman lewat useEffect
+  useEffect(() => {
     const today = new Date().toISOString().split('T')[0];
-    const updated = billings.map((b) => {
-      if (b.status === 'pending' && b.dueDate < today) {
-        return { ...b, status: 'overdue' };
-      }
-      return b;
-    });
-    // Cek apakah ada perubahan
-    const hasChange = updated.some((b, i) => b.status !== billings[i]?.status);
-    if (hasChange) onUpdateBillings(updated);
-  };
-
-  // Auto-check overdue on render (lightweight)
-  useMemo(() => { checkOverdue(); }, [billings]);
+    const hasOverdueChange = billings.some((b) => b.status === 'pending' && b.dueDate < today);
+    if (hasOverdueChange) {
+      const updated = billings.map((b) =>
+        b.status === 'pending' && b.dueDate < today ? { ...b, status: 'overdue' } : b
+      );
+      onUpdateBillings(updated);
+    }
+  }, [billings, onUpdateBillings]);
 
   /* ============ Render ============ */
   return (
@@ -277,7 +284,7 @@ export default function TenantManagementPage({
       <div className="tenant-tabs">
         <button type="button" className={`tenant-tab-btn ${activeTab === 'tenants' ? 'active' : ''}`} onClick={() => setActiveTab('tenants')}>
           <Users size={15} /> Daftar Penghuni
-          <span className="tenant-tab-count">{activeTenants.length}</span>
+          <span className="tenant-tab-count">{tenants.length}</span>
         </button>
         <button type="button" className={`tenant-tab-btn ${activeTab === 'billings' ? 'active' : ''}`} onClick={() => setActiveTab('billings')}>
           <Receipt size={15} /> Tagihan Bulanan
@@ -308,6 +315,21 @@ export default function TenantManagementPage({
             )}
           </div>
 
+          {/* Tenant filter tabs */}
+          {activeTab === 'tenants' && (
+            <div className="billing-filter-tabs">
+              <button type="button" className={`billing-filter-tab ${tenantFilter === 'all' ? 'active' : ''}`} onClick={() => setTenantFilter('all')}>
+                Semua <span className="tab-counter">{tenants.length}</span>
+              </button>
+              <button type="button" className={`billing-filter-tab ${tenantFilter === 'active' ? 'active' : ''}`} onClick={() => setTenantFilter('active')}>
+                Aktif <span className="tab-counter">{activeTenants.length}</span>
+              </button>
+              <button type="button" className={`billing-filter-tab ${tenantFilter === 'moved_out' ? 'active' : ''}`} onClick={() => setTenantFilter('moved_out')}>
+                Sudah Keluar <span className="tab-counter">{movedOutTenants.length}</span>
+              </button>
+            </div>
+          )}
+
           {/* Billing filter tabs */}
           {activeTab === 'billings' && (
             <div className="billing-filter-tabs">
@@ -334,8 +356,8 @@ export default function TenantManagementPage({
           {filteredTenants.length === 0 ? (
             <div className="tenant-empty">
               <UserX size={40} style={{ color: 'var(--slate-300)', margin: '0 auto' }} />
-              <h3>{activeTenants.length === 0 ? 'Belum Ada Penghuni Terdaftar' : 'Tidak Ditemukan'}</h3>
-              <p>{activeTenants.length === 0 ? 'Klik "Tambah Penghuni" untuk mendaftarkan penghuni pertama ke kamar yang tersedia.' : 'Coba ubah kata kunci pencarian.'}</p>
+              <h3>{tenants.length === 0 ? 'Belum Ada Penghuni Terdaftar' : 'Tidak Ditemukan'}</h3>
+              <p>{tenants.length === 0 ? 'Klik "Tambah Penghuni" untuk mendaftarkan penghuni pertama ke kamar yang tersedia.' : 'Coba ubah kata kunci pencarian atau filter status.'}</p>
             </div>
           ) : (
             <table className="tenant-table">
@@ -344,7 +366,7 @@ export default function TenantManagementPage({
                   <th>Nama Penghuni</th>
                   <th>WhatsApp</th>
                   <th>Kamar</th>
-                  <th>Penghuni</th>
+                  <th>Jumlah Penghuni</th>
                   <th>Mulai Sewa</th>
                   <th style={{ textAlign: 'right' }}>Aksi</th>
                 </tr>
@@ -352,19 +374,59 @@ export default function TenantManagementPage({
               <tbody>
                 {filteredTenants.map((t) => {
                   const room = rooms.find((r) => r.id === t.roomId);
-                  const type = roomTypes.find((ty) => ty.id === room?.typeId);
+                  const isMovedOut = t.status === 'moved_out';
+                  const hasUnpaid = billings.some((b) => b.tenantId === t.id && b.status !== 'paid');
                   return (
                     <tr key={t.id}>
-                      <td className="tenant-name-cell">{t.name}</td>
+                      <td className="tenant-name-cell">
+                        <div className="font-semibold text-slate-900">{t.name}</div>
+                        {isMovedOut ? (
+                          <span
+                            className={`badge ${hasUnpaid ? 'badge-danger' : 'badge-neutral'}`}
+                            style={{ fontSize: '0.68rem', padding: '0.1rem 0.45rem', marginTop: '0.2rem' }}
+                          >
+                            {hasUnpaid ? 'Sudah Keluar (Menunggak)' : 'Sudah Keluar (Lunas)'}
+                          </span>
+                        ) : (
+                          <span className="badge badge-success" style={{ fontSize: '0.68rem', padding: '0.1rem 0.45rem', marginTop: '0.2rem' }}>
+                            Penghuni Aktif
+                          </span>
+                        )}
+                      </td>
                       <td><span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}><Phone size={13} className="text-slate-400" />{t.phone}</span></td>
-                      <td><span className="room-pill"><BedDouble size={12} />Kamar {room?.number}</span></td>
-                      <td><span className="occupant-badge">{t.occupantCount} orang</span></td>
+                      <td>
+                        {!isMovedOut && room ? (
+                          <span className="room-pill"><BedDouble size={12} />Kamar {room?.number}</span>
+                        ) : (
+                          <span className="room-pill" style={{ background: '#fef2f2', borderColor: '#fecaca', color: '#dc2626' }}>
+                            <UserX size={12} />Eks Kamar {t.lastRoomNumber || room?.number || '-'}
+                          </span>
+                        )}
+                      </td>
+                      <td>
+                        <span className={`occupant-badge ${t.occupantCount > 1 ? 'multiple' : ''}`} style={t.occupantCount > 1 ? { background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', fontWeight: 'bold' } : {}}>
+                          {t.occupantCount} orang {t.occupantCount > 1 ? '✨ (Berdua)' : ''}
+                        </span>
+                      </td>
                       <td><span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.8125rem', color: 'var(--slate-600)' }}><Calendar size={13} className="text-slate-400" />{formatDateIndo(t.leaseStart)}</span></td>
                       <td>
                         <div className="tenant-action-btns">
-                          <button type="button" className="tenant-action-btn" onClick={() => { setEditingTenant(t); setIsTenantModalOpen(true); }} title="Edit">
-                            <Edit3 size={14} />
-                          </button>
+                          {!isMovedOut && (
+                            <>
+                              <button type="button" className="tenant-action-btn" onClick={() => { setEditingTenant(t); setIsTenantModalOpen(true); }} title="Edit">
+                                <Edit3 size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                className="tenant-action-btn"
+                                onClick={() => handleCheckoutTenant(t)}
+                                title="Checkout / Keluar Kos"
+                                style={{ color: 'var(--amber-600)' }}
+                              >
+                                <LogOut size={14} />
+                              </button>
+                            </>
+                          )}
                           <button type="button" className="tenant-action-btn danger" onClick={() => { setTenantToDelete(t); setIsDeleteTenantOpen(true); }} title="Hapus">
                             <Trash2 size={14} />
                           </button>
@@ -478,30 +540,38 @@ export default function TenantManagementPage({
       )}
 
       {/* ===== MODALS ===== */}
-      <TenantFormModal
-        isOpen={isTenantModalOpen}
-        onClose={() => { setIsTenantModalOpen(false); setEditingTenant(null); }}
-        onSave={handleSaveTenant}
-        editingTenant={editingTenant}
-        rooms={rooms}
-        roomTypes={roomTypes}
-      />
-      <BillingFormModal
-        isOpen={isBillingModalOpen}
-        onClose={() => setIsBillingModalOpen(false)}
-        onSave={handleSaveBilling}
-        tenants={tenants}
-        rooms={rooms}
-        roomTypes={roomTypes}
-        billings={billings}
-      />
-      <PaymentConfirmModal
-        isOpen={isPaymentModalOpen}
-        onClose={() => { setIsPaymentModalOpen(false); setSelectedBilling(null); }}
-        onConfirm={handleConfirmPayment}
-        billing={selectedBilling}
-        tenant={tenants.find((t) => t.id === selectedBilling?.tenantId)}
-      />
+      {isTenantModalOpen && (
+        <TenantFormModal
+          key={editingTenant ? editingTenant.id : 'new-tenant'}
+          isOpen={isTenantModalOpen}
+          onClose={() => { setIsTenantModalOpen(false); setEditingTenant(null); }}
+          onSave={handleSaveTenant}
+          editingTenant={editingTenant}
+          rooms={rooms}
+          roomTypes={roomTypes}
+        />
+      )}
+      {isBillingModalOpen && (
+        <BillingFormModal
+          isOpen={isBillingModalOpen}
+          onClose={() => setIsBillingModalOpen(false)}
+          onSave={handleSaveBilling}
+          tenants={tenants}
+          rooms={rooms}
+          roomTypes={roomTypes}
+          billings={billings}
+        />
+      )}
+      {isPaymentModalOpen && selectedBilling && (
+        <PaymentConfirmModal
+          key={selectedBilling.id}
+          isOpen={isPaymentModalOpen}
+          onClose={() => { setIsPaymentModalOpen(false); setSelectedBilling(null); }}
+          onConfirm={handleConfirmPayment}
+          billing={selectedBilling}
+          tenant={tenants.find((t) => t.id === selectedBilling?.tenantId)}
+        />
+      )}
 
       {/* Delete Tenant Confirmation */}
       {isDeleteTenantOpen && tenantToDelete && (

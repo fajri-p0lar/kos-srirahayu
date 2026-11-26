@@ -22,7 +22,6 @@ import {
   Filter,
   Home,
   ShieldAlert,
-  ArrowRight,
   Navigation,
 } from 'lucide-react';
 import { PROPERTY_INFO } from '../../data/mockData';
@@ -54,6 +53,7 @@ function getFacilityIcon(facility) {
 
 const FALLBACK_IMG =
   'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=900&q=80';
+const CURRENT_YEAR = new Date().getFullYear();
 
 /* -------------------------------------------------------------------------- */
 /*  Modal Detail Kamar (Public / Pelanggan)                                    */
@@ -213,6 +213,21 @@ export default function LandingPage({ rooms = [], roomTypes = [], onGoToDashboar
   const [filterStatus, setFilterStatus] = useState('all'); // all | available
   const [filterType, setFilterType] = useState('all');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const secretTapRef = useRef({ count: 0, timer: null });
+
+  const handleSecretFooterTap = () => {
+    const state = secretTapRef.current;
+    state.count += 1;
+    if (state.timer) clearTimeout(state.timer);
+    if (state.count >= 5) {
+      state.count = 0;
+      onGoToDashboard?.();
+      return;
+    }
+    state.timer = setTimeout(() => {
+      state.count = 0;
+    }, 1800);
+  };
 
   const roomsRef = useRef(null);
   const facilitiesRef = useRef(null);
@@ -321,14 +336,6 @@ export default function LandingPage({ rooms = [], roomTypes = [], onGoToDashboar
           <div className="pub-header-actions">
             <button
               type="button"
-              className="btn btn-emerald-outline pub-header-login"
-              onClick={onGoToDashboard}
-            >
-              <ShieldCheck size={16} />
-              <span>Masuk Pengelola</span>
-            </button>
-            <button
-              type="button"
               className="btn btn-emerald pub-header-cta"
               onClick={() => handleContact(null)}
             >
@@ -362,8 +369,8 @@ export default function LandingPage({ rooms = [], roomTypes = [], onGoToDashboar
             <button type="button" onClick={() => scrollToRef(locationRef)}>
               <MapPin size={16} /> Lokasi
             </button>
-            <button type="button" onClick={onGoToDashboard}>
-              <ShieldCheck size={16} /> Masuk Pengelola
+            <button type="button" onClick={() => { handleContact(null); setMobileNavOpen(false); }}>
+              <MessageCircle size={16} /> Hubungi Pengelola
             </button>
           </div>
         )}
@@ -778,19 +785,9 @@ export default function LandingPage({ rooms = [], roomTypes = [], onGoToDashboar
               </span>
             </div>
           </div>
-          <p className="pub-footer-copy">
-            &copy; {new Date().getFullYear()} Kos Srirahayu — React + Vite dengan
-            Metode RAD. Dibuat untuk objek tunggal Kos Srirahayu.
+          <p className="pub-footer-copy" onClick={handleSecretFooterTap}>
+            &copy; {CURRENT_YEAR} Kos Srirahayu — Hunian Kost Bulanan Bersih, Aman &amp; Nyaman.
           </p>
-          <button
-            type="button"
-            className="btn btn-emerald-outline btn-sm pub-footer-admin"
-            onClick={onGoToDashboard}
-          >
-            <ShieldCheck size={14} />
-            Dashboard Pengelola
-            <ArrowRight size={14} />
-          </button>
         </div>
       </footer>
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, ChevronLeft, ChevronRight, BedDouble, Maximize2, Tag } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, BedDouble } from 'lucide-react';
 import { formatRupiah } from '../../utils/formatters';
 
 export default function RoomGalleryModal({
@@ -26,8 +26,8 @@ export default function RoomGalleryModal({
 
   return (
     <div className="modal-overlay" onClick={onClose} style={{ background: 'rgba(10, 15, 30, 0.92)' }}>
-      <div 
-        className="relative w-full max-w-4xl max-h-[90vh] flex flex-col items-center" 
+      <div
+        className="relative w-full max-w-4xl max-h-[90vh] flex flex-col items-center"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Control Bar */}
@@ -42,8 +42,8 @@ export default function RoomGalleryModal({
             </span>
           </div>
 
-          <button 
-            type="button" 
+          <button
+            type="button"
             className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition-colors"
             onClick={onClose}
             title="Tutup Galeri"
@@ -54,9 +54,9 @@ export default function RoomGalleryModal({
 
         {/* Main Image Stage */}
         <div className="relative w-full h-[55vh] md:h-[62vh] rounded-2xl overflow-hidden bg-black flex items-center justify-center border border-slate-800 shadow-2xl">
-          <img 
-            src={currentItem.src} 
-            alt={currentItem.title || "Galeri Kamar"} 
+          <img
+            src={currentItem.src}
+            alt={currentItem.title || "Galeri Kamar"}
             className="w-full h-full object-cover select-none"
           />
 
@@ -108,9 +108,8 @@ export default function RoomGalleryModal({
             <button
               key={idx}
               type="button"
-              className={`relative shrink-0 w-16 h-12 md:w-20 md:h-14 rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
-                idx === currentIndex ? 'border-blue-500 scale-105 shadow-md shadow-blue-500/20' : 'border-transparent opacity-50 hover:opacity-100'
-              }`}
+              className={`relative shrink-0 w-16 h-12 md:w-20 md:h-14 rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${idx === currentIndex ? 'border-blue-500 scale-105 shadow-md shadow-blue-500/20' : 'border-transparent opacity-50 hover:opacity-100'
+                }`}
               onClick={() => setCurrentIndex(idx)}
             >
               <img src={item.src} alt="" className="w-full h-full object-cover" />

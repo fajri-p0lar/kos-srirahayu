@@ -1,13 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Navbar from './components/layout/Navbar';
 import Sidebar from './components/layout/Sidebar';
 import DashboardPage from './pages/DashboardPage';
 import RoomManagementPage from './components/rooms/RoomManagementPage';
 import TenantManagementPage from './components/tenants/TenantManagementPage';
 import WhatsAppPage from './components/whatsapp/WhatsAppPage';
+import ExpensesReportsPage from './components/expenses/ExpensesReportsPage';
+import UserManagementPage from './components/users/UserManagementPage';
+import TenantDashboardView from './components/dashboard/TenantDashboardView';
+import InvoiceDetailModal from './components/dashboard/InvoiceDetailModal';
 import UpcomingModulePlaceholder from './components/common/UpcomingModulePlaceholder';
 import AdminSetupModal from './components/auth/AdminSetupModal';
+import LoginModal from './components/auth/LoginModal';
 import LandingPage from './components/landing/LandingPage';
+import { toYearMonthKey } from './utils/formatters';
 import {
   INITIAL_ROOMS,
   ROOM_TYPES,
@@ -15,49 +21,133 @@ import {
   INITIAL_BILLINGS,
   INITIAL_EXPENSES,
   CASH_FLOW_HISTORY,
+  PROPERTY_INFO,
+  ADMIN_DEFAULT_PROFILE,
   DATA_VERSION
 } from './data/mockData';
 import './App.css';
 
-export default function App() {
-  // ===== Mode Aplikasi: 'public' (pelanggan) | 'admin' (pengelola) =====
-  const [appView, setAppView] = useState('public');
-  const [activeModule, setActiveModule] = useState('dashboard');
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
+const buildInitialUsers = (adminAccount) => {
+  const primaryAdmin = adminAccount || ADMIN_DEFAULT_PROFILE;
+  const baseUsers = [
+    {
+      id: 'user-owner-1',
+      fullName: PROPERTY_INFO.ownerName,
+      username: 'owner',
+      phone: PROPERTY_INFO.phone,
+      role: 'owner',
+      tenantId: null,
+      status: 'active',
+      password: '123456',
+      hasPassword: true,
+      createdAt: '2026-01-01T08:00:00.000Z',
+    },
+    {
+      id: 'user-tenant-1',
+      fullName: 'Ahmad Fauzi',
+      username: 'ahmad',
+      phone: '081234567890',
+      role: 'tenant',
+      tenantId: 'tenant-1',
+      status: 'active',
+      password: '123456',
+      hasPassword: true,
+      createdAt: '2026-08-01T08:00:00.000Z',
+    },
+    {
+      id: 'user-tenant-5',
+      fullName: 'Bayu Pratama',
+      username: 'bayu',
+      phone: '081399887766',
+      role: 'tenant',
+      tenantId: 'tenant-5',
+      status: 'active',
+      password: '123456',
+      hasPassword: true,
+      createdAt: '2026-09-01T11:00:00.000Z',
+    },
+  ];
+  return [primaryAdmin, ...baseUsers];
+};
+
+const loadData = (key, initial) => {
+  const version = localStorage.getItem('srirahayu_db_version');
+  if (version !== DATA_VERSION) return initial;
+  const saved = localStorage.getItem(key);
+  return saved ? JSON.parse(saved) : initial;
+};
+
+const isAdminUrlRequested = () => {
+  if (typeof window === 'undefined') return false;
+  const { pathname, hash, search } = window.location;
+  const params = new URLSearchParams(search);
+  return (
+    pathname.toLowerCase().startsWith('/admin') ||
+    hash.toLowerCase() === '#admin' ||
+    params.get('admin') === '1'
+  );
+};
+
+export default function App() {
   // Bersihkan sisa data dummy lawas jika ada di peramban
   useEffect(() => {
     const legacyKeys = ['srirahayu_rooms', 'srirahayu_room_types', 'srirahayu_billings', 'srirahayu_tenants', 'srirahayu_expenses'];
-    legacyKeys.forEach(k => localStorage.removeItem(k));
-    // Simpan versi data terbaru
+    legacyKeys.forEach((k) => localStorage.removeItem(k));
     localStorage.setItem('srirahayu_db_version', DATA_VERSION);
   }, []);
 
-  // Helper: cek versi data — jika tidak cocok, gunakan data awal terbaru
-  const loadData = (key, initial) => {
-    const version = localStorage.getItem('srirahayu_db_version');
-    if (version !== DATA_VERSION) return initial;
-    const saved = localStorage.getItem(key);
-    return saved ? JSON.parse(saved) : initial;
-  };
-
-  // 1. Akun Administrator Utama (Mekanisme Setup Aman Pertama Kali)
+  // 1. Akun Administrator Utama (Default otomatis terdaftar atas nama Fajri)
   const [adminUser, setAdminUser] = useState(() => {
     const saved = localStorage.getItem('srirahayu_db_admin');
-    return saved ? JSON.parse(saved) : null;
+    if (saved) return JSON.parse(saved);
+    localStorage.setItem('srirahayu_db_admin', JSON.stringify(ADMIN_DEFAULT_PROFILE));
+    return ADMIN_DEFAULT_PROFILE;
   });
 
-  // 2. Database Operasional Kos Srirahayu (Data Asli Pengelola)
+  // 2. Database Operasional Kos Srirahayu
   const [rooms, setRooms] = useState(() => loadData('srirahayu_db_rooms', INITIAL_ROOMS));
-
   const [roomTypes, setRoomTypes] = useState(() => loadData('srirahayu_db_room_types', ROOM_TYPES));
-
   const [billings, setBillings] = useState(() => loadData('srirahayu_db_billings', INITIAL_BILLINGS));
-
   const [tenants, setTenants] = useState(() => loadData('srirahayu_db_tenants', INITIAL_TENANTS));
-
   const [expenses, setExpenses] = useState(() => loadData('srirahayu_db_expenses', INITIAL_EXPENSES));
+  const [waLogs, setWaLogs] = useState(() => loadData('srirahayu_db_wa_log', []));
+  const [users, setUsers] = useState(() => {
+    const loaded = loadData('srirahayu_db_users', buildInitialUsers(adminUser));
+    const hasFajri = loaded.some((u) => u.id === ADMIN_DEFAULT_PROFILE.id || u.username === ADMIN_DEFAULT_PROFILE.username);
+    return hasFajri ? loaded : [ADMIN_DEFAULT_PROFILE, ...loaded];
+  });
 
-  // Sinkronisasi data operasional ke LocalStorage (Data Asli)
+  // Sesi aktif: harus login eksplisit (tidak otomatis masuk dari halaman pelanggan)
+  const [activeUser, setActiveUser] = useState(() => {
+    const savedId = localStorage.getItem('srirahayu_db_session_id');
+    if (!savedId || savedId === 'logged_out') return null;
+    const savedUsers = loadData('srirahayu_db_users', buildInitialUsers(adminUser));
+    return savedUsers.find((u) => u.id === savedId && u.status !== 'inactive') || null;
+  });
+
+  // ===== Mode Aplikasi: 'public' (pelanggan) | 'admin' (pengelola/owner/penghuni) =====
+  const [appView, setAppView] = useState(() => {
+    if (
+      isAdminUrlRequested() &&
+      activeUser &&
+      (activeUser.role === 'admin' || activeUser.role === 'owner')
+    ) {
+      return 'admin';
+    }
+    return 'public';
+  });
+  const [activeModule, setActiveModule] = useState('dashboard');
+  const [tenantInvoiceModal, setTenantInvoiceModal] = useState(null);
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(() => {
+    return (
+      isAdminUrlRequested() &&
+      (!activeUser || (activeUser.role !== 'admin' && activeUser.role !== 'owner'))
+    );
+  });
+
+  // Sinkronisasi data operasional ke LocalStorage
   useEffect(() => {
     localStorage.setItem('srirahayu_db_rooms', JSON.stringify(rooms));
   }, [rooms]);
@@ -78,18 +168,146 @@ export default function App() {
     localStorage.setItem('srirahayu_db_expenses', JSON.stringify(expenses));
   }, [expenses]);
 
+  useEffect(() => {
+    localStorage.setItem('srirahayu_db_wa_log', JSON.stringify(waLogs));
+  }, [waLogs]);
+
+  useEffect(() => {
+    localStorage.setItem('srirahayu_db_users', JSON.stringify(users));
+  }, [users]);
+
+  // Shortcut keyboard tersembunyi pengelola: Ctrl + Shift + L
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'l') {
+        e.preventDefault();
+        if (activeUser && (activeUser.role === 'admin' || activeUser.role === 'owner')) {
+          setAppView('admin');
+        } else {
+          setIsLoginModalOpen(true);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeUser]);
+
+  // Sinkronkan grafik arus kas 6 bulan secara live dengan transaksi aktual
+  const liveCashFlowHistory = useMemo(() => {
+    const map = new Map();
+    CASH_FLOW_HISTORY.forEach((h) => {
+      const parts = String(h.month || '').split(/\s+/);
+      const mIdx = SHORT_MONTHS.findIndex((m) => m.toLowerCase() === parts[0]?.toLowerCase());
+      if (mIdx !== -1 && parts[1]) {
+        const ym = `${parts[1]}-${String(mIdx + 1).padStart(2, '0')}`;
+        map.set(ym, { ym, month: h.month, income: h.income, expense: h.expense });
+      }
+    });
+
+    const liveMonths = new Set();
+    billings.forEach((b) => {
+      const ym = toYearMonthKey(b.period) || (b.dueDate ? b.dueDate.slice(0, 7) : '');
+      if (ym) liveMonths.add(ym);
+    });
+    expenses.forEach((e) => {
+      const ym = e.date ? e.date.slice(0, 7) : '';
+      if (ym) liveMonths.add(ym);
+    });
+
+    liveMonths.forEach((ym) => {
+      const [y, m] = ym.split('-');
+      const shortMonth = SHORT_MONTHS[Number(m) - 1];
+      if (!shortMonth) return;
+      const inc = billings
+        .filter((b) => b.status === 'paid' && (toYearMonthKey(b.period) || b.dueDate?.slice(0, 7)) === ym)
+        .reduce((s, b) => s + (b.totalAmount || 0), 0);
+      const exp = expenses
+        .filter((e) => e.date?.slice(0, 7) === ym)
+        .reduce((s, e) => s + (e.amount || 0), 0);
+      map.set(ym, { ym, month: `${shortMonth} ${y}`, income: inc, expense: exp });
+    });
+
+    return Array.from(map.values())
+      .sort((a, b) => a.ym.localeCompare(b.ym))
+      .slice(-6)
+      .map(({ month, income, expense }) => ({ month, income, expense }));
+  }, [billings, expenses]);
+
   // Handler Setup Admin Pertama Kali
   const handleCompleteAdminSetup = (account) => {
-    setAdminUser(account);
-    localStorage.setItem('srirahayu_db_admin', JSON.stringify(account));
+    const normalizedAccount = {
+      ...account,
+      status: 'active',
+      hasPassword: true,
+    };
+    setAdminUser(normalizedAccount);
+    setActiveUser(normalizedAccount);
+    localStorage.setItem('srirahayu_db_admin', JSON.stringify(normalizedAccount));
+    localStorage.setItem('srirahayu_db_session_id', normalizedAccount.id);
+    setUsers((prev) => {
+      const exists = prev.some((u) => u.id === normalizedAccount.id || u.username === normalizedAccount.username);
+      return exists ? prev : [normalizedAccount, ...prev];
+    });
   };
 
-  // Handler beralih ke mode pengelola
-  const handleGoToAdmin = () => {
+  // Handler beralih peran aktif / login
+  const handleSwitchUser = (user) => {
+    setActiveUser(user);
+    localStorage.setItem('srirahayu_db_session_id', user.id);
+    if (user.role === 'tenant') {
+      setActiveModule('tenant-portal');
+    } else if (user.role === 'owner' && (activeModule === 'rooms' || activeModule === 'tenants' || activeModule === 'tenant-portal')) {
+      setActiveModule('dashboard');
+    } else if (activeModule === 'tenant-portal') {
+      setActiveModule('dashboard');
+    }
+  };
+
+  const handleLoginSuccess = (user) => {
+    handleSwitchUser(user);
+    setIsLoginModalOpen(false);
     setAppView('admin');
   };
 
-  // Handler beralih ke mode pelanggan (website publik)
+  const handleResetPassword = (userId, newPassword) => {
+    setUsers((prev) =>
+      prev.map((u) => (u.id === userId ? { ...u, password: newPassword, hasPassword: true } : u))
+    );
+    if (adminUser?.id === userId) {
+      const updatedAdmin = { ...adminUser, password: newPassword, hasPassword: true };
+      setAdminUser(updatedAdmin);
+      localStorage.setItem('srirahayu_db_admin', JSON.stringify(updatedAdmin));
+    }
+  };
+
+  const handleLogout = () => {
+    setActiveUser(null);
+    localStorage.setItem('srirahayu_db_session_id', 'logged_out');
+    setAppView('public');
+    if (window.location.pathname.toLowerCase().startsWith('/admin') || window.location.hash || window.location.search) {
+      window.history.replaceState({}, '', '/');
+    }
+  };
+
+  const handleAddWaLog = (entry) => {
+    setWaLogs((prev) => [entry, ...prev]);
+  };
+
+  // Handler masuk ke panel pengelola (via akses tersembunyi)
+  const handleGoToAdmin = () => {
+    if (!adminUser) {
+      setAppView('admin');
+      return;
+    }
+    if (activeUser && (activeUser.role === 'admin' || activeUser.role === 'owner')) {
+      setAppView('admin');
+    } else {
+      setIsLoginModalOpen(true);
+    }
+  };
+
+  // Handler beralih ke website publik
   const handleGoToPublic = () => {
     setAppView('public');
   };
@@ -97,7 +315,7 @@ export default function App() {
   // Handler Reset Database ke Zero-Data (Pengosongan Bersih)
   const handleResetDatabase = () => {
     const confirmed = window.confirm(
-      "PERINGATAN: Apakah Anda yakin ingin mengosongkan seluruh database operasional? Seluruh data kamar, penghuni, tagihan, dan pengeluaran akan dikembalikan ke keadaan kosong (Zero-Data)."
+      'PERINGATAN: Apakah Anda yakin ingin mengosongkan seluruh database operasional? Seluruh data kamar, penghuni, tagihan, dan pengeluaran akan dikembalikan ke keadaan kosong (Zero-Data).'
     );
     if (confirmed) {
       setRooms([]);
@@ -105,56 +323,123 @@ export default function App() {
       setTenants([]);
       setBillings([]);
       setExpenses([]);
-      localStorage.setItem('srirahayu_db_rooms', JSON.stringify([]));
-      localStorage.setItem('srirahayu_db_room_types', JSON.stringify([]));
-      localStorage.setItem('srirahayu_db_tenants', JSON.stringify([]));
-      localStorage.setItem('srirahayu_db_billings', JSON.stringify([]));
-      localStorage.setItem('srirahayu_db_expenses', JSON.stringify([]));
+      setWaLogs([]);
     }
   };
 
-  // ====== RENDER: MODE PELANGGAN (Website Publik Gaya Mamikos) ======
+  // Handler Pulihkan Data Awal Dummy UTS
+  const handleRestoreDummyData = () => {
+    setRooms(INITIAL_ROOMS);
+    setRoomTypes(ROOM_TYPES);
+    setTenants(INITIAL_TENANTS);
+    setBillings(INITIAL_BILLINGS);
+    setExpenses(INITIAL_EXPENSES);
+  };
+
+  // ====== RENDER: MODE PELANGGAN (Website Publik) ======
   if (appView === 'public') {
     return (
-      <LandingPage
-        rooms={rooms}
-        roomTypes={roomTypes}
-        onGoToDashboard={handleGoToAdmin}
-      />
+      <>
+        <LandingPage
+          rooms={rooms}
+          roomTypes={roomTypes}
+          onGoToDashboard={handleGoToAdmin}
+        />
+        {isLoginModalOpen && (
+          <LoginModal
+            isOpen={isLoginModalOpen}
+            onClose={() => setIsLoginModalOpen(false)}
+            users={users}
+            onLoginSuccess={handleLoginSuccess}
+            onResetPassword={handleResetPassword}
+          />
+        )}
+      </>
     );
   }
 
-  // ====== RENDER: MODE ADMIN / PENGELOLA ======
+  const currentSessionUser = activeUser;
+  if (!currentSessionUser) {
+    return (
+      <div className="app-container" style={{ alignItems: 'center', justifyContent: 'center' }}>
+        {!adminUser ? (
+          <AdminSetupModal
+            isOpen={true}
+            onCompleteSetup={handleCompleteAdminSetup}
+          />
+        ) : (
+          <LoginModal
+            isOpen={true}
+            onClose={handleGoToPublic}
+            users={users}
+            onLoginSuccess={handleLoginSuccess}
+            onResetPassword={handleResetPassword}
+          />
+        )}
+      </div>
+    );
+  }
+
+  const activeRole = currentSessionUser.role || 'admin';
+  const overdueCount = billings.filter((b) => b.status === 'overdue').length;
+  const activeTenantRecord =
+    activeRole === 'tenant'
+      ? tenants.find((t) => t.id === currentSessionUser?.tenantId)
+      : null;
+  const activeTenantRoom = activeTenantRecord
+    ? rooms.find((r) => r.id === activeTenantRecord.roomId)
+    : null;
+
+  // ====== RENDER: MODE ADMIN / OWNER / PORTAL PENGHUNI ======
   return (
     <div className="app-container">
-      {/* Modal Wajib: Setup Akun Admin Pertama jika belum ada akun */}
-      <AdminSetupModal
-        isOpen={!adminUser}
-        onCompleteSetup={handleCompleteAdminSetup}
-      />
-
       <div className="flex w-full">
         <Sidebar
           activeModule={activeModule}
-          setActiveModule={setActiveModule}
           onSelectModule={(id) => setActiveModule(id)}
           onGoToPublic={handleGoToPublic}
+          activeRole={activeRole}
         />
 
         <div className="main-content">
-          <Navbar adminUser={adminUser} onGoToPublic={handleGoToPublic} />
+          <Navbar
+            adminUser={adminUser}
+            activeUser={currentSessionUser}
+            users={users}
+            onSwitchUser={handleSwitchUser}
+            overdueCount={overdueCount}
+            onGoToPublic={handleGoToPublic}
+            onOpenNotifications={() => setActiveModule('whatsapp')}
+            onLogout={handleLogout}
+          />
 
-          {activeModule === 'dashboard' ? (
+          {activeRole === 'tenant' ? (
+            <div className="page-wrapper">
+              <TenantDashboardView
+                currentTenant={activeTenantRecord}
+                room={activeTenantRoom}
+                billings={billings}
+                onOpenInvoiceModal={(bill) => setTenantInvoiceModal(bill)}
+              />
+              {tenantInvoiceModal && (
+                <InvoiceDetailModal
+                  billing={tenantInvoiceModal}
+                  onClose={() => setTenantInvoiceModal(null)}
+                />
+              )}
+            </div>
+          ) : activeModule === 'dashboard' ? (
             <DashboardPage
               rooms={rooms}
               roomTypes={roomTypes}
               tenants={tenants}
               billings={billings}
               expenses={expenses}
-              cashFlowHistory={CASH_FLOW_HISTORY}
+              cashFlowHistory={liveCashFlowHistory}
               onUpdateBillings={(newBills) => setBillings(newBills)}
+              onAddWaLog={handleAddWaLog}
             />
-          ) : activeModule === 'rooms' ? (
+          ) : activeModule === 'rooms' && activeRole === 'admin' ? (
             <RoomManagementPage
               rooms={rooms}
               roomTypes={roomTypes}
@@ -162,7 +447,7 @@ export default function App() {
               onUpdateRooms={(newRooms) => setRooms(newRooms)}
               onUpdateRoomTypes={(newTypes) => setRoomTypes(newTypes)}
             />
-          ) : activeModule === 'tenants' ? (
+          ) : activeModule === 'tenants' && activeRole === 'admin' ? (
             <TenantManagementPage
               rooms={rooms}
               roomTypes={roomTypes}
@@ -176,7 +461,30 @@ export default function App() {
             <WhatsAppPage
               billings={billings}
               tenants={tenants}
+              waLogs={waLogs}
+              onAddWaLog={handleAddWaLog}
+            />
+          ) : activeModule === 'expenses' ? (
+            <ExpensesReportsPage
+              expenses={expenses}
+              billings={billings}
+              cashFlowHistory={CASH_FLOW_HISTORY}
+              onUpdateExpenses={(newExpenses) => setExpenses(newExpenses)}
+              canEdit={activeRole === 'admin'}
+            />
+          ) : activeModule === 'users' ? (
+            <UserManagementPage
+              users={users}
+              tenants={tenants}
               rooms={rooms}
+              billings={billings}
+              expenses={expenses}
+              waLogs={waLogs}
+              activeUser={currentSessionUser}
+              onUpdateUsers={(newUsers) => setUsers(newUsers)}
+              onSwitchUser={handleSwitchUser}
+              onResetDatabase={handleResetDatabase}
+              onRestoreDummyData={handleRestoreDummyData}
             />
           ) : (
             <UpcomingModulePlaceholder

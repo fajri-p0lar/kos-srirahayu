@@ -1,23 +1,33 @@
 import React, { useState } from 'react';
-import { X, Send, CheckCircle2, MessageSquare, ExternalLink, ShieldAlert } from 'lucide-react';
+import { X, Send, CheckCircle2, ExternalLink, ShieldAlert } from 'lucide-react';
 import { formatRupiah, formatDateIndo } from '../../utils/formatters';
 import { PROPERTY_INFO } from '../../data/mockData';
 
-export default function WhatsAppSimModal({ billing, tenant, onClose }) {
+export default function WhatsAppSimModal({ billing, tenant, onClose, onLogSent }) {
   const [sentSuccess, setSentSuccess] = useState(false);
 
   if (!billing) return null;
 
-  const phoneTarget = tenant?.phone || "08123456789";
+  const phoneTarget = tenant?.phone || billing.tenantPhone || "08123456789";
   const messageText = `Halo Sdr/i ${billing.tenantName}, kami mengingatkan tagihan sewa bulanan Kos Srirahayu untuk Kamar ${billing.roomNumber} periode ${billing.period} sejumlah ${formatRupiah(billing.totalAmount)}. Jatuh tempo pembayaran pada tanggal ${formatDateIndo(billing.dueDate)}. Pembayaran dapat ditransfer ke ${PROPERTY_INFO.bankAccount.bank} no. rek ${PROPERTY_INFO.bankAccount.accountNumber} a.n ${PROPERTY_INFO.bankAccount.accountHolder}. Terima kasih atas kerjasamanya! 🙏`;
 
   const waWebUrl = `https://wa.me/${phoneTarget.replace(/^0/, '62')}?text=${encodeURIComponent(messageText)}`;
 
   const handleSimulateSend = () => {
     setSentSuccess(true);
-    setTimeout(() => {
-      // simulate auto close or keep open
-    }, 2500);
+    if (onLogSent) {
+      onLogSent({
+        id: `wa-${Date.now()}`,
+        type: billing.status === 'overdue' ? 'Pengingat Terlambat' : 'Pengingat Jatuh Tempo',
+        billingId: billing.id,
+        invoiceNumber: billing.invoiceNumber || billing.id,
+        tenantName: billing.tenantName,
+        phone: phoneTarget,
+        message: messageText,
+        status: 'simulasi',
+        sentAt: new Date().toISOString(),
+      });
+    }
   };
 
   return (

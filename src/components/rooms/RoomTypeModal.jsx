@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { X, Layers, Plus, Check, Trash2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { X, Layers, Plus, Check } from 'lucide-react';
 import { formatRupiah } from '../../utils/formatters';
+
+const DEFAULT_IMAGE = 'https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=800&q=80';
 
 const DEFAULT_FACILITY_OPTIONS = [
   "Air Conditioner (AC)",
@@ -25,36 +27,17 @@ export default function RoomTypeModal({
   onSave,
   editingType
 }) {
-  const [name, setName] = useState('');
-  const [priceMonthly, setPriceMonthly] = useState(1000000);
-  const [size, setSize] = useState('3.5 x 4 m');
-  const [facilities, setFacilities] = useState([]);
-  const [description, setDescription] = useState('');
-  const [badge, setBadge] = useState('');
-  const [image, setImage] = useState('');
+  const [name, setName] = useState(() => editingType?.name || '');
+  const [priceMonthly, setPriceMonthly] = useState(() => editingType?.priceMonthly || 1200000);
+  const [size, setSize] = useState(() => editingType?.size || '3.5 x 4 m');
+  const [facilities, setFacilities] = useState(() =>
+    editingType?.facilities || ['Kasur Springbed', 'Lemari Pakaian', 'Meja & Kursi Belajar', 'WiFi 50 Mbps']
+  );
+  const [description, setDescription] = useState(() => editingType?.description || '');
+  const [badge, setBadge] = useState(() => (editingType ? editingType.badge || '' : 'Tipe Baru'));
+  const [image, setImage] = useState(() => editingType?.image || DEFAULT_IMAGE);
   const [customFacility, setCustomFacility] = useState('');
   const [errors, setErrors] = useState({});
-
-  useEffect(() => {
-    if (editingType) {
-      setName(editingType.name || '');
-      setPriceMonthly(editingType.priceMonthly || 1000000);
-      setSize(editingType.size || '3.5 x 4 m');
-      setFacilities(editingType.facilities || []);
-      setDescription(editingType.description || '');
-      setBadge(editingType.badge || '');
-      setImage(editingType.image || 'https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=800&q=80');
-    } else {
-      setName('');
-      setPriceMonthly(1200000);
-      setSize('3.5 x 4 m');
-      setFacilities(["Kasur Springbed", "Lemari Pakaian", "Meja & Kursi Belajar", "WiFi 50 Mbps"]);
-      setDescription('');
-      setBadge('Tipe Baru');
-      setImage('https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=800&q=80');
-    }
-    setErrors({});
-  }, [editingType, isOpen]);
 
   if (!isOpen) return null;
 

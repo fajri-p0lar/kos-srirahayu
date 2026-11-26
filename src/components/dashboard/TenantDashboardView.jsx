@@ -1,6 +1,11 @@
 import React from 'react';
-import { User, Home, Calendar, CreditCard, ShieldCheck, CheckCircle2, Clock, AlertTriangle } from 'lucide-react';
-import { formatRupiah, formatDateIndo, getStatusBillingBadge } from '../../utils/formatters';
+import { User, ShieldCheck } from 'lucide-react';
+import {
+  formatRupiah,
+  formatDateIndo,
+  getStatusBillingBadge,
+  getBillingBreakdown,
+} from '../../utils/formatters';
 import { PROPERTY_INFO } from '../../data/mockData';
 
 export default function TenantDashboardView({ currentTenant, room, billings, onOpenInvoiceModal }) {
@@ -13,8 +18,13 @@ export default function TenantDashboardView({ currentTenant, room, billings, onO
   }
 
   // Filter bills for this tenant only (SOT Rule: Tenant only accesses their own data)
-  const tenantBillings = billings.filter(b => b.tenantId === currentTenant.id);
-  const activeBill = tenantBillings[0]; // bill berjalan
+  const tenantBillings = billings
+    .filter((b) => b.tenantId === currentTenant.id)
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  const activeBill = tenantBillings.find((b) => b.status !== 'paid') || tenantBillings[0];
+  const activeBreakdown = getBillingBreakdown(activeBill);
+  const roomNumberLabel = room?.number || currentTenant.roomNumber || currentTenant.lastRoomNumber || '-';
+  const leaseStartDate = currentTenant.leaseStart || currentTenant.startDate;
 
   return (
     <div className="tenant-view-container animate-fade-in">
@@ -53,11 +63,11 @@ export default function TenantDashboardView({ currentTenant, room, billings, onO
             <div className="tenant-detail-list">
               <div className="detail-item">
                 <span className="detail-label">Kamar Yang Ditempati</span>
-                <span className="detail-val font-bold text-primary">Kamar {currentTenant.roomNumber} (Lt. {room?.floor || 1})</span>
+                <span className="detail-val font-bold text-primary">Kamar {roomNumberLabel} (Lt. {room?.floor || 1})</span>
               </div>
               <div className="detail-item">
                 <span className="detail-label">Tanggal Mulai Sewa</span>
-                <span className="detail-val">{formatDateIndo(currentTenant.startDate)}</span>
+                <span className="detail-val">{formatDateIndo(leaseStartDate)}</span>
               </div>
               <div className="detail-item">
                 <span className="detail-label">Siklus Pembayaran</span>
@@ -92,11 +102,17 @@ export default function TenantDashboardView({ currentTenant, room, billings, onO
                 <div className="bill-breakdown-list">
                   <div className="breakdown-row">
                     <span>Sewa Kamar ({activeBill.period})</span>
-                    <span>{formatRupiah(activeBill.rentAmount)}</span>
+                    <span>{formatRupiah(activeBreakdown.rentAmount)}</span>
                   </div>
+                  {activeBreakdown.additionalFee > 0 && (
+                    <div className="breakdown-row">
+                      <span>Tambahan Penghuni Ekstra</span>
+                      <span>{formatRupiah(activeBreakdown.additionalFee)}</span>
+                    </div>
+                  )}
                   <div className="breakdown-row">
-                    <span>Iuran Kebersihan & Air</span>
-                    <span>{formatRupiah(activeBill.waterGarbageAmount)}</span>
+                    <span>Iuran Kebersihan &amp; Air</span>
+                    <span>{formatRupiah(activeBreakdown.waterGarbageAmount)}</span>
                   </div>
                 </div>
 
@@ -149,7 +165,7 @@ export default function TenantDashboardView({ currentTenant, room, billings, onO
                 const badge = getStatusBillingBadge(b.status);
                 return (
                   <tr key={b.id}>
-                    <td><span className="invoice-code">{b.id}</span></td>
+                    <td><span className="invoice-code">{b.invoiceNumber || b.id}</span></td>
                     <td>{b.period}</td>
                     <td>{formatDateIndo(b.dueDate)}</td>
                     <td className="font-semibold">{formatRupiah(b.totalAmount)}</td>

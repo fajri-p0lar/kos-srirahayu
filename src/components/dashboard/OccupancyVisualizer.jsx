@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BedDouble, CheckCircle2, Clock, AlertTriangle, User } from 'lucide-react';
+import { BedDouble, User } from 'lucide-react';
 import { getRoomStatusBadge, formatRupiah } from '../../utils/formatters';
 
 export default function OccupancyVisualizer({ rooms, roomTypes, tenants, onSelectRoom }) {
@@ -27,22 +27,22 @@ export default function OccupancyVisualizer({ rooms, roomTypes, tenants, onSelec
         </div>
         {totalRooms > 0 && (
           <div className="floor-filter">
-            <button 
-              type="button" 
+            <button
+              type="button"
               className={`pill-btn ${selectedFloor === 'all' ? 'active' : ''}`}
               onClick={() => setSelectedFloor('all')}
             >
               Semua Lantai
             </button>
-            <button 
-              type="button" 
+            <button
+              type="button"
               className={`pill-btn ${selectedFloor === '1' ? 'active' : ''}`}
               onClick={() => setSelectedFloor('1')}
             >
               Lantai 1
             </button>
-            <button 
-              type="button" 
+            <button
+              type="button"
               className={`pill-btn ${selectedFloor === '2' ? 'active' : ''}`}
               onClick={() => setSelectedFloor('2')}
             >
@@ -58,7 +58,7 @@ export default function OccupancyVisualizer({ rooms, roomTypes, tenants, onSelec
             <BedDouble size={36} className="mx-auto text-slate-400 mb-2" />
             <h4 className="font-bold text-slate-800 text-sm">Belum Ada Kamar Terdaftar</h4>
             <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">
-              Database dimulai dalam keadaan kosong (Zero-Data). Silakan tambahkan tipe kamar dan data kamar asli Kos Srirahayu pada modul <strong>Room Management</strong>.
+              Belum ada kamar terdaftar. Silakan tambahkan tipe kamar dan data kamar pada menu <strong>Manajemen Kamar</strong>.
             </p>
           </div>
         ) : (
@@ -88,52 +88,52 @@ export default function OccupancyVisualizer({ rooms, roomTypes, tenants, onSelec
 
             {/* Room Grid */}
             <div className="room-grid">
-          {filteredRooms.map((room) => {
-            const type = roomTypes.find(t => t.id === room.typeId);
-            const tenant = tenants.find(t => t.id === room.tenantId);
-            const statusBadge = getRoomStatusBadge(room.status);
+              {filteredRooms.map((room) => {
+                const type = roomTypes.find(t => t.id === room.typeId);
+                const tenant = tenants.find(t => t.id === room.tenantId);
+                const statusBadge = getRoomStatusBadge(room.status);
 
-            return (
-              <div
-                key={room.id}
-                className={`room-card status-${room.status}`}
-                onMouseEnter={() => setHoveredRoom({ ...room, type, tenant })}
-                onMouseLeave={() => setHoveredRoom(null)}
-                onClick={() => onSelectRoom && onSelectRoom(room)}
-              >
-                <div className="room-header">
-                  <span className="room-number">Kamar {room.number}</span>
-                  <span className="floor-badge">Lt. {room.floor}</span>
-                </div>
-                
-                <div className="room-type-name">{type ? type.name : '-'}</div>
-
-                <div className="room-tenant-row">
-                  {room.status === 'occupied' && tenant ? (
-                    <div className="tenant-preview">
-                      <User size={13} className="text-slate-400" />
-                      <span className="tenant-name-truncate">{tenant.name}</span>
+                return (
+                  <div
+                    key={room.id}
+                    className={`room-card status-${room.status}`}
+                    onMouseEnter={() => setHoveredRoom({ ...room, type, tenant })}
+                    onMouseLeave={() => setHoveredRoom(null)}
+                    onClick={() => onSelectRoom && onSelectRoom(room)}
+                  >
+                    <div className="room-header">
+                      <span className="room-number">Kamar {room.number}</span>
+                      <span className="floor-badge">Lt. {room.floor}</span>
                     </div>
-                  ) : room.status === 'available' ? (
-                    <span className="text-emerald text-xs font-semibold">Siap Disewa</span>
-                  ) : (
-                    <span className="text-amber text-xs font-semibold">Sedang Perawatan</span>
-                  )}
-                </div>
 
-                <div className="room-footer">
-                  <span className={`badge ${statusBadge.className}`}>
-                    <span className="badge-dot"></span>
-                    {statusBadge.label}
-                  </span>
-                  <span className="room-price-tag">
-                    {type ? formatRupiah(type.priceMonthly) : ''}<span className="text-muted text-xs">/bln</span>
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                    <div className="room-type-name">{type ? type.name : '-'}</div>
+
+                    <div className="room-tenant-row">
+                      {room.status === 'occupied' && tenant ? (
+                        <div className="tenant-preview">
+                          <User size={13} className="text-slate-400" />
+                          <span className="tenant-name-truncate">{tenant.name}</span>
+                        </div>
+                      ) : room.status === 'available' ? (
+                        <span className="text-emerald text-xs font-semibold">Siap Disewa</span>
+                      ) : (
+                        <span className="text-amber text-xs font-semibold">Sedang Perawatan</span>
+                      )}
+                    </div>
+
+                    <div className="room-footer">
+                      <span className={`badge ${statusBadge.className}`}>
+                        <span className="badge-dot"></span>
+                        {statusBadge.label}
+                      </span>
+                      <span className="room-price-tag">
+                        {type ? formatRupiah(type.priceMonthly) : ''}<span className="text-muted text-xs">/bln</span>
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
 
             {/* Hover Detail Preview Bar */}
             {hoveredRoom && (

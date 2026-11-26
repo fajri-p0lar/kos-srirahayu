@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { X, User, Phone, IdCard, BedDouble, Calendar, Users, Plus, Check } from 'lucide-react';
+import React, { useState } from 'react';
+import { X, User, Check } from 'lucide-react';
+import { getTodayIso } from '../../utils/formatters';
 
 export default function TenantFormModal({
   isOpen,
@@ -9,38 +10,15 @@ export default function TenantFormModal({
   rooms,
   roomTypes
 }) {
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [idNumber, setIdNumber] = useState('');
-  const [roomId, setRoomId] = useState('');
-  const [occupantCount, setOccupantCount] = useState(1);
-  const [leaseStart, setLeaseStart] = useState('');
-  const [emergencyContact, setEmergencyContact] = useState('');
-  const [notes, setNotes] = useState('');
+  const [name, setName] = useState(() => editingTenant?.name || '');
+  const [phone, setPhone] = useState(() => editingTenant?.phone || '');
+  const [idNumber, setIdNumber] = useState(() => editingTenant?.idNumber || '');
+  const [roomId, setRoomId] = useState(() => editingTenant?.roomId || '');
+  const [occupantCount, setOccupantCount] = useState(() => editingTenant?.occupantCount || 1);
+  const [leaseStart, setLeaseStart] = useState(() => editingTenant?.leaseStart || getTodayIso());
+  const [emergencyContact, setEmergencyContact] = useState(() => editingTenant?.emergencyContact || '');
+  const [notes, setNotes] = useState(() => editingTenant?.notes || '');
   const [errors, setErrors] = useState({});
-
-  useEffect(() => {
-    if (editingTenant) {
-      setName(editingTenant.name || '');
-      setPhone(editingTenant.phone || '');
-      setIdNumber(editingTenant.idNumber || '');
-      setRoomId(editingTenant.roomId || '');
-      setOccupantCount(editingTenant.occupantCount || 1);
-      setLeaseStart(editingTenant.leaseStart || '');
-      setEmergencyContact(editingTenant.emergencyContact || '');
-      setNotes(editingTenant.notes || '');
-    } else {
-      setName('');
-      setPhone('');
-      setIdNumber('');
-      setRoomId('');
-      setOccupantCount(1);
-      setLeaseStart(new Date().toISOString().split('T')[0]);
-      setEmergencyContact('');
-      setNotes('');
-    }
-    setErrors({});
-  }, [editingTenant, isOpen]);
 
   if (!isOpen) return null;
 

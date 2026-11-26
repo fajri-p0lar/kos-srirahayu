@@ -1,16 +1,10 @@
 import React, { useState } from 'react';
-import { 
-  BedDouble, 
-  Users, 
-  Wallet, 
-  Receipt, 
-  TrendingUp, 
-  AlertTriangle, 
-  CheckCircle2, 
-  Clock, 
-  Building2,
-  RefreshCw,
-  FileCheck2
+import {
+  BedDouble,
+  Users,
+  Wallet,
+  Receipt,
+  AlertTriangle
 } from 'lucide-react';
 import StatCard from '../components/dashboard/StatCard';
 import OccupancyVisualizer from '../components/dashboard/OccupancyVisualizer';
@@ -18,27 +12,29 @@ import CashFlowSummary from '../components/dashboard/CashFlowSummary';
 import RecentBillingsTable from '../components/dashboard/RecentBillingsTable';
 import InvoiceDetailModal from '../components/dashboard/InvoiceDetailModal';
 import WhatsAppSimModal from '../components/dashboard/WhatsAppSimModal';
-import TenantDashboardView from '../components/dashboard/TenantDashboardView';
-import { formatRupiah, formatMonthYear } from '../utils/formatters';
+import PaymentConfirmModal from '../components/tenants/PaymentConfirmModal';
+import { formatRupiah } from '../utils/formatters';
 
-export default function DashboardPage({ 
-  rooms, 
-  roomTypes, 
-  tenants, 
-  billings, 
-  expenses, 
+export default function DashboardPage({
+  rooms,
+  roomTypes,
+  tenants,
+  billings,
+  expenses,
   cashFlowHistory,
-  onUpdateBillings
+  onUpdateBillings,
+  onAddWaLog
 }) {
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [waSimTarget, setWaSimTarget] = useState(null);
+  const [paymentTarget, setPaymentTarget] = useState(null);
 
   // Perhitungan Metrik Modul 1
   const totalRooms = rooms.length;
   const occupiedRooms = rooms.filter(r => r.status === 'occupied').length;
   const availableRooms = rooms.filter(r => r.status === 'available').length;
   const maintenanceRooms = rooms.filter(r => r.status === 'maintenance').length;
-  
+
   const activeTenants = tenants.filter(t => t.status === 'active').length;
 
   const totalCollected = billings.filter(b => b.status === 'paid').reduce((acc, b) => acc + b.totalAmount, 0);
@@ -46,24 +42,29 @@ export default function DashboardPage({
   const totalOverdue = billings.filter(b => b.status === 'overdue').reduce((acc, b) => acc + b.totalAmount, 0);
   const totalExpenses = expenses.reduce((acc, e) => acc + e.amount, 0);
 
-  // Handler konfirmasi lunas (memperbarui state lokal agar live dan interaktif)
-  const handleMarkAsPaid = (billingId) => {
-    const updated = billings.map(b => {
+  // Buka modal konfirmasi pembayaran dengan metode & tanggal
+  const handleOpenPaymentConfirm = (billingId) => {
+    const target = billings.find((b) => b.id === billingId);
+    if (target) setPaymentTarget(target);
+  };
+
+  const handleConfirmPayment = (billingId, paymentMethod, paymentDate, notes) => {
+    const updated = billings.map((b) => {
       if (b.id === billingId) {
         return {
           ...b,
           status: 'paid',
-          paymentDate: new Date().toISOString().split('T')[0],
-          paymentMethod: 'Transfer (Dikonfirmasi Admin)'
+          paymentDate,
+          paymentMethod,
+          paymentNotes: notes || '',
         };
       }
       return b;
     });
     onUpdateBillings(updated);
+    setPaymentTarget(null);
   };
 
-
-  // Dashboard Utama Admin & Owner
   return (
     <div className="page-wrapper animate-fade-in">
       {/* Page Header */}
@@ -82,9 +83,9 @@ export default function DashboardPage({
           subtext={`${availableRooms} Kamar Kosong • ${maintenanceRooms} Perawatan`}
           icon={BedDouble}
           color="blue"
-          trend={{ 
-            positive: true, 
-            text: totalRooms > 0 ? `${Math.round((occupiedRooms / totalRooms) * 100)}% Terisi` : '0% (Kamar Kosong)' 
+          trend={{
+            positive: true,
+            text: totalRooms > 0 ? `${Math.round((occupiedRooms / totalRooms) * 100)}% Terisi` : '0% (Kamar Kosong)'
           }}
         />
 
@@ -100,7 +101,7 @@ export default function DashboardPage({
         <StatCard
           title="Pemasukan Sewa Terkumpul"
           value={formatRupiah(totalCollected)}
-          subtext="Pembayaran lunas bulan berjalan"
+          subtext="Pembayaran lunas berjalan"
           icon={Wallet}
           color="emerald"
           trend={{ positive: true, text: "Realisasi Kas Masuk" }}
@@ -118,7 +119,7 @@ export default function DashboardPage({
         <StatCard
           title="Biaya Operasional"
           value={formatRupiah(totalExpenses)}
-          subtext="Listrik, WiFi, sampah, servis AC"
+          subtext="Listrik, air, WiFi, kebersihan"
           icon={Receipt}
           color="amber"
           trend={{ positive: true, text: "Beban Operasional" }}
@@ -132,9 +133,10 @@ export default function DashboardPage({
           roomTypes={roomTypes}
           tenants={tenants}
           onSelectRoom={(room) => {
-            const tenant = tenants.find(t => t.id === room.tenantId);
-            const bill = billings.find(b => b.roomNumber === room.number);
-            if (bill) setSelectedInvoice(bill);
+            if (room.status !== 'occupied' || !room.tenantId) return;
+            const tenantBills = billings.filter((b) => b.tenantId === room.tenantId);
+            const targetBill = tenantBills.find((b) => b.status !== 'paid') || tenantBills[0];
+            if (targetBill) setSelectedInvoice(targetBill);
           }}
         />
 
@@ -151,7 +153,7 @@ export default function DashboardPage({
           billings={billings}
           onSelectBilling={(b) => setSelectedInvoice(b)}
           onOpenWaSim={(b) => setWaSimTarget(b)}
-          onMarkAsPaid={handleMarkAsPaid}
+          onMarkAsPaid={handleOpenPaymentConfirm}
         />
       </div>
 
@@ -161,7 +163,7 @@ export default function DashboardPage({
           billing={selectedInvoice}
           onClose={() => setSelectedInvoice(null)}
           onOpenWaSim={(b) => setWaSimTarget(b)}
-          onMarkAsPaid={handleMarkAsPaid}
+          onMarkAsPaid={handleOpenPaymentConfirm}
         />
       )}
 
@@ -170,6 +172,18 @@ export default function DashboardPage({
           billing={waSimTarget}
           tenant={tenants.find(t => t.id === waSimTarget.tenantId)}
           onClose={() => setWaSimTarget(null)}
+          onLogSent={onAddWaLog}
+        />
+      )}
+
+      {paymentTarget && (
+        <PaymentConfirmModal
+          key={paymentTarget.id}
+          isOpen={Boolean(paymentTarget)}
+          onClose={() => setPaymentTarget(null)}
+          onConfirm={handleConfirmPayment}
+          billing={paymentTarget}
+          tenant={tenants.find((t) => t.id === paymentTarget.tenantId)}
         />
       )}
     </div>

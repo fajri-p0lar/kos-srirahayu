@@ -1,6 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { X, Receipt, Calendar, Check, AlertCircle } from 'lucide-react';
-import { formatRupiah } from '../../utils/formatters';
+import React, { useState } from 'react';
+import { X, Receipt, Check, AlertCircle } from 'lucide-react';
+import {
+  formatRupiah,
+  formatPeriodLabel,
+  toYearMonthKey,
+  getCurrentYearMonth,
+  getNowIso,
+} from '../../utils/formatters';
 
 export default function BillingFormModal({
   isOpen,
@@ -12,23 +18,9 @@ export default function BillingFormModal({
   billings
 }) {
   const [tenantId, setTenantId] = useState('');
-  const [period, setPeriod] = useState(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  });
-  const [dueDate, setDueDate] = useState('');
+  const [period, setPeriod] = useState(() => getCurrentYearMonth());
+  const [dueDate, setDueDate] = useState(() => `${getCurrentYearMonth()}-10`);
   const [errors, setErrors] = useState({});
-
-  useEffect(() => {
-    if (isOpen) {
-      setTenantId('');
-      const now = new Date();
-      setPeriod(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`);
-      // Default due date: tanggal 10 bulan berjalan
-      setDueDate(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-10`);
-      setErrors({});
-    }
-  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -38,20 +30,22 @@ export default function BillingFormModal({
   const selectedType = roomTypes.find((t) => t.id === selectedRoom?.typeId);
 
   const basePrice = selectedType?.priceMonthly || 0;
-  const additionalFee = selectedTenant ? (selectedTenant.occupantCount - 1) * 100000 : 0;
+  const additionalFee = selectedTenant ? Math.max(0, (selectedTenant.occupantCount || 1) - 1) * 100000 : 0;
   const totalAmount = basePrice + additionalFee;
+  const formattedPeriod = formatPeriodLabel(period);
 
-  // Cek apakah sudah ada tagihan untuk tenant+periode yang sama
-  const duplicateExists = billings.some(
-    (b) => b.tenantId === tenantId && b.period === period
+  // Cek apakah sudah ada tagihan untuk tenant+periode yang sama (seragamkan format 'YYYY-MM')
+  const duplicateExists = Boolean(tenantId) && billings.some(
+    (b) => b.tenantId === tenantId && (toYearMonthKey(b.period) === period || b.period === formattedPeriod)
   );
 
   const validate = () => {
     const errs = {};
     if (!tenantId) errs.tenantId = 'Pilih penghuni';
+    if (!selectedRoom) errs.tenantId = 'Kamar penghuni tidak ditemukan';
     if (!period) errs.period = 'Pilih periode tagihan';
     if (!dueDate) errs.dueDate = 'Tanggal jatuh tempo wajib diisi';
-    if (duplicateExists) errs.tenantId = 'Tagihan untuk penghuni dan periode ini sudah ada';
+    if (duplicateExists) errs.tenantId = `Tagihan untuk penghuni ini pada periode ${formattedPeriod} sudah ada`;
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -60,45 +54,51 @@ export default function BillingFormModal({
     e.preventDefault();
     if (!validate()) return;
 
-    // Generate invoice number
-    const year = new Date().getFullYear();
-    const yearBills = billings.filter((b) => b.invoiceNumber?.includes(`INV-${year}`));
-    const seq = String(yearBills.length + 1).padStart(3, '0');
+    const yearMonthCompact = period.replace('-', '');
+    const prefix = `INV-${yearMonthCompact}-`;
+    const maxSeq = billings.reduce((max, b) => {
+      const code = b.invoiceNumber || b.id || '';
+      if (code.startsWith(prefix)) {
+        const num = parseInt(code.slice(prefix.length), 10);
+        if (!Number.isNaN(num)) return Math.max(max, num);
+      }
+      return max;
+    }, 0);
+    const seq = String(maxSeq + 1).padStart(3, '0');
+    const invoiceNumber = `${prefix}${seq}`;
 
     const billingData = {
-      id: `bill-${Date.now()}`,
-      invoiceNumber: `INV-${year}-${seq}`,
+      id: invoiceNumber,
+      invoiceNumber,
       tenantId: selectedTenant.id,
       tenantName: selectedTenant.name,
       tenantPhone: selectedTenant.phone,
       roomId: selectedRoom.id,
       roomNumber: selectedRoom.number,
-      typeId: selectedType.id,
-      typeName: selectedType.name,
-      period,
+      typeId: selectedType?.id || selectedRoom.typeId,
+      typeName: selectedType?.name || 'Kamar',
+      period: formattedPeriod,
       dueDate,
+      rentAmount: basePrice,
+      waterGarbageAmount: 0,
+      additionalFee,
       components: {
         rent: basePrice,
         additionalOccupant: additionalFee,
       },
-      occupantCount: selectedTenant.occupantCount,
+      occupantCount: selectedTenant.occupantCount || 1,
       totalAmount,
       status: 'pending',
       paymentDate: null,
       paymentMethod: null,
-      createdAt: new Date().toISOString(),
+      createdAt: getNowIso(),
     };
 
     onSave(billingData);
     onClose();
   };
 
-  const periodLabel = (periodStr) => {
-    if (!periodStr) return '-';
-    const [y, m] = periodStr.split('-');
-    const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-    return `${months[Number(m) - 1]} ${y}`;
-  };
+  const periodLabel = formatPeriodLabel;
 
   return (
     <div className="modal-overlay" onClick={onClose}>

@@ -7,48 +7,71 @@ import {
   Receipt,
   ShieldAlert,
   Globe,
-  Lock
+  Lock,
+  UserCheck
 } from 'lucide-react';
 
-export default function Sidebar({ activeModule, onSelectModule, onGoToPublic }) {
-  const modules = [
+const CURRENT_YEAR = new Date().getFullYear();
+
+export default function Sidebar({
+  activeModule,
+  onSelectModule,
+  onGoToPublic,
+  activeRole = 'admin',
+}) {
+  const allModules = [
     {
       id: 'dashboard',
       title: 'Dashboard',
       icon: LayoutDashboard,
-      available: true,
+      roles: ['admin', 'owner'],
     },
     {
       id: 'rooms',
       title: 'Manajemen Kamar',
       icon: BedDouble,
-      available: true,
+      roles: ['admin'],
     },
     {
       id: 'tenants',
       title: 'Penghuni & Tagihan',
       icon: Users,
-      available: true,
+      roles: ['admin'],
     },
     {
       id: 'whatsapp',
       title: 'Notifikasi WhatsApp',
       icon: MessageSquare,
-      available: true,
+      roles: ['admin', 'owner'],
     },
     {
       id: 'expenses',
       title: 'Pengeluaran & Laporan',
       icon: Receipt,
-      available: false,
+      roles: ['admin', 'owner'],
     },
     {
       id: 'users',
       title: 'Manajemen Pengguna',
       icon: ShieldAlert,
-      available: false,
+      roles: ['admin', 'owner'],
     },
   ];
+
+  const modules =
+    activeRole === 'tenant'
+      ? [
+          {
+            id: 'tenant-portal',
+            title: 'Portal Penghuni',
+            icon: UserCheck,
+            available: true,
+          },
+        ]
+      : allModules.map((m) => ({
+          ...m,
+          available: m.roles.includes(activeRole),
+        }));
 
   return (
     <aside className="sidebar">
@@ -73,7 +96,7 @@ export default function Sidebar({ activeModule, onSelectModule, onGoToPublic }) 
               type="button"
               className={`nav-item ${isActive ? 'nav-item-active' : ''} ${isLocked ? 'nav-item-locked' : ''}`}
               onClick={() => !isLocked && onSelectModule(m.id)}
-              title={isLocked ? 'Segera hadir' : m.title}
+              title={isLocked ? 'Akses dibatasi untuk peran ini' : m.title}
               disabled={isLocked}
             >
               <Icon size={17} className="nav-icon" />
@@ -94,7 +117,7 @@ export default function Sidebar({ activeModule, onSelectModule, onGoToPublic }) 
           <Globe size={15} />
           <span>Lihat Website Publik</span>
         </button>
-        <p className="sidebar-copy">© {new Date().getFullYear()} Kos Srirahayu</p>
+        <p className="sidebar-copy">© {CURRENT_YEAR} Kos Srirahayu</p>
       </div>
     </aside>
   );

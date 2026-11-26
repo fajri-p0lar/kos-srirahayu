@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, Eye, Send, CheckCircle, Filter, FileText, AlertCircle } from 'lucide-react';
+import { Search, Eye, Send, CheckCircle, AlertCircle } from 'lucide-react';
 import { formatRupiah, formatDateIndo, getStatusBillingBadge } from '../../utils/formatters';
 
 export default function RecentBillingsTable({ billings, onSelectBilling, onOpenWaSim, onMarkAsPaid }) {
@@ -48,8 +48,8 @@ export default function RecentBillingsTable({ billings, onSelectBilling, onOpenW
             onChange={(e) => setSearchQuery(e.target.value)}
           />
           {searchQuery && (
-            <button 
-              type="button" 
+            <button
+              type="button"
               className="clear-search-btn"
               onClick={() => setSearchQuery('')}
             >
@@ -119,7 +119,7 @@ export default function RecentBillingsTable({ billings, onSelectBilling, onOpenW
                 return (
                   <tr key={b.id}>
                     <td>
-                      <span className="invoice-code">{b.id}</span>
+                      <span className="invoice-code">{b.invoiceNumber || b.id}</span>
                     </td>
                     <td>
                       <div className="tenant-cell">

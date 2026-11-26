@@ -1,12 +1,19 @@
 import React from 'react';
-import { X, CheckCircle, Clock, AlertTriangle, Printer, Send } from 'lucide-react';
-import { formatRupiah, formatDateIndo, getStatusBillingBadge } from '../../utils/formatters';
+import { X, CheckCircle, Printer, Send } from 'lucide-react';
+import {
+  formatRupiah,
+  formatDateIndo,
+  getStatusBillingBadge,
+  getBillingBreakdown,
+} from '../../utils/formatters';
 import { PROPERTY_INFO } from '../../data/mockData';
 
 export default function InvoiceDetailModal({ billing, onClose, onOpenWaSim, onMarkAsPaid }) {
   if (!billing) return null;
 
   const statusBadge = getStatusBillingBadge(billing.status);
+  const { rentAmount, additionalFee, waterGarbageAmount } = getBillingBreakdown(billing);
+  const invoiceCode = billing.invoiceNumber || billing.id;
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -14,7 +21,7 @@ export default function InvoiceDetailModal({ billing, onClose, onOpenWaSim, onMa
         <div className="modal-header">
           <div>
             <span className="proto-badge">INVOICE SEWA BULANAN</span>
-            <h3 className="modal-title mt-1">{billing.id}</h3>
+            <h3 className="modal-title mt-1">{invoiceCode}</h3>
           </div>
           <button type="button" className="close-btn" onClick={onClose}>
             <X size={20} />
@@ -76,12 +83,21 @@ export default function InvoiceDetailModal({ billing, onClose, onOpenWaSim, onMa
               <tr>
                 <td className="font-medium">Sewa Kamar Bulanan</td>
                 <td className="text-muted">Kamar {billing.roomNumber} ({billing.period})</td>
-                <td className="text-right font-medium">{formatRupiah(billing.rentAmount)}</td>
+                <td className="text-right font-medium">{formatRupiah(rentAmount)}</td>
               </tr>
+              {additionalFee > 0 && (
+                <tr>
+                  <td className="font-medium">Tambahan Penghuni Ekstra</td>
+                  <td className="text-muted">Biaya tambahan sekamar berdua / ekstra</td>
+                  <td className="text-right font-medium">{formatRupiah(additionalFee)}</td>
+                </tr>
+              )}
               <tr>
-                <td className="font-medium">Iuran Kebersihan & Air</td>
-                <td className="text-muted">Biaya pemeliharaan bersama</td>
-                <td className="text-right font-medium">{formatRupiah(billing.waterGarbageAmount)}</td>
+                <td className="font-medium">Iuran Kebersihan, Listrik &amp; Air</td>
+                <td className="text-muted">
+                  {waterGarbageAmount > 0 ? 'Biaya pemeliharaan bersama' : 'Sudah termasuk tarif sewa'}
+                </td>
+                <td className="text-right font-medium">{formatRupiah(waterGarbageAmount)}</td>
               </tr>
               <tr className="total-row">
                 <td colSpan="2" className="font-bold text-slate-800">Total Tagihan</td>
@@ -94,8 +110,8 @@ export default function InvoiceDetailModal({ billing, onClose, onOpenWaSim, onMa
           <div className="payment-guide-box mt-3">
             <span className="text-xs font-semibold text-slate-700">Rekening Tujuan Pembayaran:</span>
             <p className="text-xs text-slate-600 mt-1">
-              Bank <strong>{PROPERTY_INFO.bankAccount.bank}</strong> — 
-              No. Rek: <code className="code-badge">{PROPERTY_INFO.bankAccount.accountNumber}</code> 
+              Bank <strong>{PROPERTY_INFO.bankAccount.bank}</strong> —
+              No. Rek: <code className="code-badge">{PROPERTY_INFO.bankAccount.accountNumber}</code>
               (a.n. {PROPERTY_INFO.bankAccount.accountHolder})
             </p>
           </div>
@@ -103,8 +119,8 @@ export default function InvoiceDetailModal({ billing, onClose, onOpenWaSim, onMa
 
         <div className="modal-footer">
           {billing.status !== 'paid' && (
-            <button 
-              type="button" 
+            <button
+              type="button"
               className="btn btn-secondary btn-sm"
               onClick={() => {
                 onClose();
@@ -117,8 +133,8 @@ export default function InvoiceDetailModal({ billing, onClose, onOpenWaSim, onMa
           )}
 
           {billing.status !== 'paid' && onMarkAsPaid && (
-            <button 
-              type="button" 
+            <button
+              type="button"
               className="btn btn-primary btn-sm"
               onClick={() => {
                 onMarkAsPaid(billing.id);
@@ -129,6 +145,15 @@ export default function InvoiceDetailModal({ billing, onClose, onOpenWaSim, onMa
               Tandai Telah Lunas
             </button>
           )}
+
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => window.print()}
+          >
+            <Printer size={14} />
+            Cetak
+          </button>
 
           <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
             Tutup

@@ -5,18 +5,15 @@ import {
   Image as ImageIcon, 
   Plus, 
   Search, 
-  Filter, 
   LayoutGrid, 
   Table as TableIcon, 
   Users, 
   CheckCircle2, 
   AlertTriangle, 
-  Sparkles, 
   Check, 
   Edit3, 
   Trash2, 
   Eye, 
-  ShieldCheck,
   DoorOpen,
   X
 } from 'lucide-react';
@@ -140,13 +137,28 @@ export default function RoomManagementPage({
   };
 
   const handleChangeRoomStatus = (roomId, newStatus) => {
-    const updated = rooms.map(r => {
+    const targetRoom = rooms.find((r) => r.id === roomId);
+    const activeTenant = targetRoom?.tenantId
+      ? tenants.find((t) => t.id === targetRoom.tenantId && t.status === 'active')
+      : null;
+
+    if (activeTenant && newStatus !== 'occupied') {
+      showToast(
+        `Kamar ${targetRoom.number} masih ditempati ${activeTenant.name}. Lakukan Checkout di menu Penghuni & Tagihan terlebih dahulu.`
+      );
+      return;
+    }
+
+    const updated = rooms.map((r) => {
       if (r.id === roomId) {
-        return { ...r, status: newStatus };
+        return {
+          ...r,
+          status: newStatus,
+          tenantId: newStatus === 'available' ? null : r.tenantId,
+        };
       }
       return r;
     });
-    const targetRoom = rooms.find(r => r.id === roomId);
     onUpdateRooms(updated);
     showToast(`Status Kamar ${targetRoom?.number || roomId} diubah ke '${newStatus === 'available' ? 'Tersedia' : newStatus === 'occupied' ? 'Terisi' : 'Perawatan'}'.`);
   };
@@ -738,64 +750,81 @@ export default function RoomManagementPage({
       )}
 
       {/* MODAL 1: Form Tambah / Edit Kamar */}
-      <RoomFormModal
-        isOpen={isRoomModalOpen}
-        onClose={() => setIsRoomModalOpen(false)}
-        onSave={handleSaveRoom}
-        editingRoom={editingRoom}
-        roomTypes={roomTypes}
-        existingRooms={rooms}
-      />
+      {isRoomModalOpen && (
+        <RoomFormModal
+          key={editingRoom ? editingRoom.id : 'new-room'}
+          isOpen={isRoomModalOpen}
+          onClose={() => setIsRoomModalOpen(false)}
+          onSave={handleSaveRoom}
+          editingRoom={editingRoom}
+          roomTypes={roomTypes}
+          existingRooms={rooms}
+        />
+      )}
 
       {/* MODAL 2: Form Tambah / Edit Tipe Kamar */}
-      <RoomTypeModal
-        isOpen={isTypeModalOpen}
-        onClose={() => setIsTypeModalOpen(false)}
-        onSave={handleSaveRoomType}
-        editingType={editingType}
-      />
+      {isTypeModalOpen && (
+        <RoomTypeModal
+          key={editingType ? editingType.id : 'new-type'}
+          isOpen={isTypeModalOpen}
+          onClose={() => setIsTypeModalOpen(false)}
+          onSave={handleSaveRoomType}
+          editingType={editingType}
+        />
+      )}
 
       {/* MODAL 3: Detail Kamar Deep Dive */}
-      <RoomDetailModal
-        isOpen={isDetailModalOpen}
-        onClose={() => setIsDetailModalOpen(false)}
-        room={selectedDetailRoom}
-        roomType={roomTypes.find(t => t.id === selectedDetailRoom?.typeId)}
-        tenant={tenants.find(t => t.id === selectedDetailRoom?.tenantId)}
-        onEdit={(r) => {
-          setIsDetailModalOpen(false);
-          setEditingRoom(r);
-          setIsRoomModalOpen(true);
-        }}
-        onDelete={(r) => {
-          setIsDetailModalOpen(false);
-          setRoomToDelete(r);
-          setIsDeleteModalOpen(true);
-        }}
-        onChangeStatus={(id, status) => {
-          handleChangeRoomStatus(id, status);
-          if (selectedDetailRoom) {
-            setSelectedDetailRoom({ ...selectedDetailRoom, status });
-          }
-        }}
-      />
+      {isDetailModalOpen && (
+        <RoomDetailModal
+          isOpen={isDetailModalOpen}
+          onClose={() => setIsDetailModalOpen(false)}
+          room={selectedDetailRoom}
+          roomType={roomTypes.find(t => t.id === selectedDetailRoom?.typeId)}
+          tenant={tenants.find(t => t.id === selectedDetailRoom?.tenantId)}
+          onEdit={(r) => {
+            setIsDetailModalOpen(false);
+            setEditingRoom(r);
+            setIsRoomModalOpen(true);
+          }}
+          onDelete={(r) => {
+            setIsDetailModalOpen(false);
+            setRoomToDelete(r);
+            setIsDeleteModalOpen(true);
+          }}
+          onChangeStatus={(id, status) => {
+            const roomObj = rooms.find((r) => r.id === id);
+            const activeT = roomObj?.tenantId
+              ? tenants.find((t) => t.id === roomObj.tenantId && t.status === 'active')
+              : null;
+            handleChangeRoomStatus(id, status);
+            if (selectedDetailRoom && !(activeT && status !== 'occupied')) {
+              setSelectedDetailRoom({ ...selectedDetailRoom, status });
+            }
+          }}
+        />
+      )}
 
       {/* MODAL 4: Konfirmasi Hapus Kamar */}
-      <DeleteConfirmModal
-        isOpen={isDeleteModalOpen}
-        onClose={() => setIsDeleteModalOpen(false)}
-        onConfirm={handleConfirmDeleteRoom}
-        room={roomToDelete}
-        tenant={tenants.find(t => t.id === roomToDelete?.tenantId)}
-      />
+      {isDeleteModalOpen && (
+        <DeleteConfirmModal
+          isOpen={isDeleteModalOpen}
+          onClose={() => setIsDeleteModalOpen(false)}
+          onConfirm={handleConfirmDeleteRoom}
+          room={roomToDelete}
+          tenant={tenants.find(t => t.id === roomToDelete?.tenantId)}
+        />
+      )}
 
       {/* MODAL 5: Lightbox Galeri */}
-      <RoomGalleryModal
-        isOpen={isGalleryModalOpen}
-        onClose={() => setIsGalleryModalOpen(false)}
-        initialIndex={galleryInitialIndex}
-        galleryItems={galleryItems}
-      />
+      {isGalleryModalOpen && (
+        <RoomGalleryModal
+          key={galleryInitialIndex}
+          isOpen={isGalleryModalOpen}
+          onClose={() => setIsGalleryModalOpen(false)}
+          initialIndex={galleryInitialIndex}
+          galleryItems={galleryItems}
+        />
+      )}
 
       {/* Toast Notification */}
       {toastMessage && (

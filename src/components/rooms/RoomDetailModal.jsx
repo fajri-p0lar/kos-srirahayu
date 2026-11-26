@@ -1,14 +1,10 @@
 import React from 'react';
-import { 
-  X, 
-  BedDouble, 
-  User, 
-  Calendar, 
-  Phone, 
-  MapPin, 
-  CheckCircle2, 
-  ShieldCheck, 
-  Edit3, 
+import {
+  X,
+  BedDouble,
+  User,
+  CheckCircle2,
+  Edit3,
   Trash2,
   AlertTriangle,
   FileText
@@ -39,9 +35,9 @@ export default function RoomDetailModal({
             <BedDouble size={20} className="text-primary" />
             <span>Spesifikasi & Detail Kamar {room.number}</span>
           </div>
-          <button 
-            type="button" 
-            className="btn-icon" 
+          <button
+            type="button"
+            className="btn-icon"
             onClick={onClose}
             title="Tutup Modal"
           >
@@ -52,10 +48,10 @@ export default function RoomDetailModal({
         <div className="modal-body" style={{ maxHeight: '78vh' }}>
           {/* Photo & Primary Specs */}
           <div className="relative rounded-xl overflow-hidden h-52 bg-slate-100 border border-slate-200">
-            <img 
-              src={image} 
-              alt={`Kamar ${room.number}`} 
-              className="w-full h-full object-cover" 
+            <img
+              src={image}
+              alt={`Kamar ${room.number}`}
+              className="w-full h-full object-cover"
             />
             <div className="absolute top-3 left-3 bg-slate-900/80 backdrop-blur-md text-white px-3 py-1.5 rounded-lg font-bold text-sm border border-white/20">
               Kamar {room.number} • Lantai {room.floor}
@@ -112,7 +108,7 @@ export default function RoomDetailModal({
                 </div>
                 <div>
                   <span className="text-slate-500 block">Mulai Sewa:</span>
-                  <span className="font-medium text-slate-800">{formatDateIndo(tenant.startDate)}</span>
+                  <span className="font-medium text-slate-800">{formatDateIndo(tenant.leaseStart || tenant.startDate)}</span>
                 </div>
                 <div>
                   <span className="text-slate-500 block">Siklus Penagihan:</span>
@@ -170,27 +166,24 @@ export default function RoomDetailModal({
             <div className="flex gap-1.5">
               <button
                 type="button"
-                className={`px-2.5 py-1 text-xs font-semibold rounded border transition-all ${
-                  room.status === 'available' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300'
-                }`}
+                className={`px-2.5 py-1 text-xs font-semibold rounded border transition-all ${room.status === 'available' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300'
+                  }`}
                 onClick={() => onChangeStatus(room.id, 'available')}
               >
                 Tersedia
               </button>
               <button
                 type="button"
-                className={`px-2.5 py-1 text-xs font-semibold rounded border transition-all ${
-                  room.status === 'occupied' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-300'
-                }`}
+                className={`px-2.5 py-1 text-xs font-semibold rounded border transition-all ${room.status === 'occupied' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-300'
+                  }`}
                 onClick={() => onChangeStatus(room.id, 'occupied')}
               >
                 Terisi
               </button>
               <button
                 type="button"
-                className={`px-2.5 py-1 text-xs font-semibold rounded border transition-all ${
-                  room.status === 'maintenance' ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-700 border-slate-300'
-                }`}
+                className={`px-2.5 py-1 text-xs font-semibold rounded border transition-all ${room.status === 'maintenance' ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-700 border-slate-300'
+                  }`}
                 onClick={() => onChangeStatus(room.id, 'maintenance')}
               >
                 Perawatan
