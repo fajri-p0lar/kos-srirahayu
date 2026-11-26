@@ -107,11 +107,14 @@ export async function supabaseFetch(path, options = {}) {
   if (!configured) {
     throw new Error('Supabase server environment variables belum dikonfigurasi.');
   }
+  const authHeaders = serviceKey.startsWith('eyJ')
+    ? { Authorization: `Bearer ${serviceKey}` }
+    : {};
   const response = await fetch(`${url}/rest/v1/${path}`, {
     ...options,
     headers: {
       apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
+      ...authHeaders,
       'Content-Type': 'application/json',
       ...(options.headers || {}),
     },

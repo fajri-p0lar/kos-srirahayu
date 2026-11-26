@@ -7,10 +7,10 @@ Aplikasi **Kos Srirahayu** sudah dilengkapi arsitektur pengiriman otomatis pengi
 ## 1. Setup Database Cloud (Supabase — Gratis)
 1. Buat proyek baru di [supabase.com](https://supabase.com).
 2. Buka **SQL Editor** di dashboard Supabase, lalu salin dan jalankan seluruh isi file [`supabase/schema.sql`](./supabase/schema.sql).
-3. Buka **Project Settings → API** dan catat:
-   - `Project URL` → untuk `VITE_SUPABASE_URL` dan `SUPABASE_URL`
-   - `anon public` key → untuk `VITE_SUPABASE_ANON_KEY`
-   - `service_role` key → untuk `SUPABASE_SERVICE_ROLE_KEY` *(khusus server Vercel, jangan pakai prefix `VITE_`)*
+3. Buka **Settings → API Keys** (atau **Settings → Data API** untuk URL) dan catat:
+   - `Project URL` (dari menu **Data API** atau tombol **Connect**) → untuk `VITE_SUPABASE_URL` dan `SUPABASE_URL`
+   - `Publishable key` (`sb_publishable_...`, atau `anon` key di tab *View legacy API keys*) → untuk `VITE_SUPABASE_ANON_KEY`
+   - `Secret key` (`sb_secret_...`, atau `service_role` key di tab *View legacy API keys*) → untuk `SUPABASE_SERVICE_ROLE_KEY` *(khusus server Vercel, jangan pakai prefix `VITE_`)*
 
 ---
 

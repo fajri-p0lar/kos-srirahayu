@@ -12,11 +12,14 @@ export function isCloudConfigured() {
 
 async function sbRequest(path, options = {}) {
   if (!isCloudConfigured()) return null;
+  const authHeaders = SUPABASE_ANON_KEY.startsWith('eyJ')
+    ? { Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
+    : {};
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
     ...options,
     headers: {
       apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+      ...authHeaders,
       'Content-Type': 'application/json',
       ...(options.headers || {}),
     },
