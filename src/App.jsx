@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Navbar from './components/layout/Navbar';
 import Sidebar from './components/layout/Sidebar';
 import DashboardPage from './pages/DashboardPage';
@@ -14,6 +14,11 @@ import AdminSetupModal from './components/auth/AdminSetupModal';
 import LoginModal from './components/auth/LoginModal';
 import LandingPage from './components/landing/LandingPage';
 import { toYearMonthKey } from './utils/formatters';
+import {
+  isCloudConfigured,
+  fetchAllCloudData,
+  syncTableToCloud,
+} from './lib/cloudSync';
 import {
   INITIAL_ROOMS,
   ROOM_TYPES,
@@ -119,6 +124,11 @@ export default function App() {
     return hasFajri ? loaded : [ADMIN_DEFAULT_PROFILE, ...loaded];
   });
 
+  const [cloudStatus, setCloudStatus] = useState(() =>
+    isCloudConfigured() ? 'syncing' : 'local'
+  );
+  const cloudReadyRef = useRef(!isCloudConfigured());
+
   // Sesi aktif: harus login eksplisit (tidak otomatis masuk dari halaman pelanggan)
   const [activeUser, setActiveUser] = useState(() => {
     const savedId = localStorage.getItem('srirahayu_db_session_id');
@@ -147,29 +157,97 @@ export default function App() {
     );
   });
 
-  // Sinkronisasi data operasional ke LocalStorage
+  // Inisialisasi sinkronisasi awal dengan Supabase Cloud (jika env tersedia)
+  useEffect(() => {
+    if (!isCloudConfigured()) return;
+    let cancelled = false;
+
+    const initCloud = async () => {
+      try {
+        const cloud = await fetchAllCloudData();
+        if (cancelled || !cloud) return;
+
+        const hasCloudData =
+          cloud.roomTypes.length > 0 ||
+          cloud.rooms.length > 0 ||
+          cloud.tenants.length > 0 ||
+          cloud.billings.length > 0;
+
+        if (hasCloudData) {
+          setRoomTypes(cloud.roomTypes);
+          setRooms(cloud.rooms);
+          setTenants(cloud.tenants);
+          setBillings(cloud.billings);
+          setExpenses(cloud.expenses);
+          setWaLogs(cloud.waLogs);
+        } else {
+          // Seed data awal lokal ke Supabase jika tabel cloud masih kosong
+          await Promise.all([
+            syncTableToCloud('room_types', ROOM_TYPES),
+            syncTableToCloud('rooms', INITIAL_ROOMS),
+            syncTableToCloud('tenants', INITIAL_TENANTS),
+            syncTableToCloud('billings', INITIAL_BILLINGS),
+            syncTableToCloud('expenses', INITIAL_EXPENSES),
+          ]);
+        }
+
+        cloudReadyRef.current = true;
+        setCloudStatus('connected');
+      } catch {
+        if (!cancelled) {
+          cloudReadyRef.current = true;
+          setCloudStatus('error');
+        }
+      }
+    };
+
+    initCloud();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Sinkronisasi data operasional ke LocalStorage & Supabase Cloud
   useEffect(() => {
     localStorage.setItem('srirahayu_db_rooms', JSON.stringify(rooms));
+    if (cloudReadyRef.current && isCloudConfigured()) {
+      syncTableToCloud('rooms', rooms).catch(() => {});
+    }
   }, [rooms]);
 
   useEffect(() => {
     localStorage.setItem('srirahayu_db_room_types', JSON.stringify(roomTypes));
+    if (cloudReadyRef.current && isCloudConfigured()) {
+      syncTableToCloud('room_types', roomTypes).catch(() => {});
+    }
   }, [roomTypes]);
 
   useEffect(() => {
     localStorage.setItem('srirahayu_db_billings', JSON.stringify(billings));
+    if (cloudReadyRef.current && isCloudConfigured()) {
+      syncTableToCloud('billings', billings).catch(() => {});
+    }
   }, [billings]);
 
   useEffect(() => {
     localStorage.setItem('srirahayu_db_tenants', JSON.stringify(tenants));
+    if (cloudReadyRef.current && isCloudConfigured()) {
+      syncTableToCloud('tenants', tenants).catch(() => {});
+    }
   }, [tenants]);
 
   useEffect(() => {
     localStorage.setItem('srirahayu_db_expenses', JSON.stringify(expenses));
+    if (cloudReadyRef.current && isCloudConfigured()) {
+      syncTableToCloud('expenses', expenses).catch(() => {});
+    }
   }, [expenses]);
 
   useEffect(() => {
     localStorage.setItem('srirahayu_db_wa_log', JSON.stringify(waLogs));
+    if (cloudReadyRef.current && isCloudConfigured()) {
+      syncTableToCloud('wa_logs', waLogs).catch(() => {});
+    }
   }, [waLogs]);
 
   useEffect(() => {
@@ -292,6 +370,11 @@ export default function App() {
 
   const handleAddWaLog = (entry) => {
     setWaLogs((prev) => [entry, ...prev]);
+  };
+
+  const handleAddWaLogsBatch = (entries) => {
+    if (!entries || entries.length === 0) return;
+    setWaLogs((prev) => [...entries, ...prev]);
   };
 
   // Handler masuk ke panel pengelola (via akses tersembunyi)
@@ -462,7 +545,10 @@ export default function App() {
               billings={billings}
               tenants={tenants}
               waLogs={waLogs}
+              cloudStatus={cloudStatus}
               onAddWaLog={handleAddWaLog}
+              onAddWaLogsBatch={handleAddWaLogsBatch}
+              onUpdateBillings={(newBills) => setBillings(newBills)}
             />
           ) : activeModule === 'expenses' ? (
             <ExpensesReportsPage
