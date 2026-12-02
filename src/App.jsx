@@ -11,7 +11,7 @@ import TenantDashboardView from './components/dashboard/TenantDashboardView';
 import InvoiceDetailModal from './components/dashboard/InvoiceDetailModal';
 import UpcomingModulePlaceholder from './components/common/UpcomingModulePlaceholder';
 import AdminSetupModal from './components/auth/AdminSetupModal';
-import LoginModal from './components/auth/LoginModal';
+import AdminLoginPage from './components/auth/AdminLoginPage';
 import TenantLoginModal from './components/auth/TenantLoginModal';
 import LandingPage from './components/landing/LandingPage';
 import TenantPinChangeModal from './components/dashboard/TenantPinChangeModal';
@@ -97,6 +97,45 @@ const isAdminUrlRequested = () => {
   );
 };
 
+// ===== Sesi aktif disimpan di sessionStorage (bukan localStorage) =====
+// Efek: menutup tab/browser mematikan sesi — harus login ulang.
+// Data operasional (rooms, tenants, billings, dll) tetap di localStorage.
+const SESSION_KEY = 'srirahayu_db_session_id';
+
+const readSessionId = () => {
+  if (typeof window === 'undefined') return null;
+  const fromSession = sessionStorage.getItem(SESSION_KEY);
+  if (fromSession) return fromSession;
+  // Migrasi sekali: pindahkan sisa sesi lama dari localStorage, lalu hapus
+  const fromLocal = localStorage.getItem(SESSION_KEY);
+  if (fromLocal) {
+    sessionStorage.setItem(SESSION_KEY, fromLocal);
+    localStorage.removeItem(SESSION_KEY);
+  }
+  return fromLocal;
+};
+
+const writeSessionId = (id) => {
+  sessionStorage.setItem(SESSION_KEY, id);
+};
+
+const clearSessionId = () => {
+  sessionStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(SESSION_KEY);
+};
+
+const navigateToAdminUrl = () => {
+  if (!window.location.pathname.toLowerCase().startsWith('/admin')) {
+    window.history.pushState({}, '', '/admin');
+  }
+};
+
+const navigateToPublicUrl = () => {
+  if (window.location.pathname !== '/' || window.location.hash || window.location.search) {
+    window.history.pushState({}, '', '/');
+  }
+};
+
 export default function App() {
   // Bersihkan sisa data dummy lawas jika ada di peramban
   useEffect(() => {
@@ -141,7 +180,7 @@ export default function App() {
 
   // Sesi aktif: harus login eksplisit (tidak otomatis masuk dari halaman pelanggan)
   const [activeUser, setActiveUser] = useState(() => {
-    const savedId = localStorage.getItem('srirahayu_db_session_id');
+    const savedId = readSessionId();
     if (!savedId || savedId === 'logged_out') return null;
     const savedUsers = loadData('srirahayu_db_users', buildInitialUsers(adminUser));
     return savedUsers.find((u) => u.id === savedId && u.status !== 'inactive') || null;
@@ -156,16 +195,26 @@ export default function App() {
     ) {
       return 'admin';
     }
+    // URL /admin (atau ?admin=1 / #admin) tanpa sesi pengelola → halaman login admin penuh
+    if (isAdminUrlRequested()) return 'admin';
     return 'public';
   });
   const [activeModule, setActiveModule] = useState('dashboard');
   const [tenantInvoiceModal, setTenantInvoiceModal] = useState(null);
-  const [isLoginModalOpen, setIsLoginModalOpen] = useState(() => {
-    return (
+
+  // Rute login admin (/admin) diminta secara eksplisit: tampilkan halaman login
+  // penuh jika belum ada sesi Admin/Owner.
+  const [adminRouteRequested, setAdminRouteRequested] = useState(() => isAdminUrlRequested());
+
+  // Normalisasi URL: ?admin=1 / #admin diarahkan ke /admin
+  useEffect(() => {
+    if (
       isAdminUrlRequested() &&
-      (!activeUser || (activeUser.role !== 'admin' && activeUser.role !== 'owner'))
-    );
-  });
+      !window.location.pathname.toLowerCase().startsWith('/admin')
+    ) {
+      window.history.replaceState({}, '', '/admin');
+    }
+  }, []);
 
   // Inisialisasi sinkronisasi awal dengan Supabase Cloud (jika env tersedia)
   useEffect(() => {
@@ -284,15 +333,17 @@ export default function App() {
     }
   }, [users]);
 
-  // Shortcut keyboard tersembunyi pengelola: Ctrl + Shift + L
+  // Shortcut keyboard tersembunyi pengelola: Ctrl + Shift + L → /admin
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'l') {
         e.preventDefault();
+        navigateToAdminUrl();
+        setAppView('admin');
         if (activeUser && (activeUser.role === 'admin' || activeUser.role === 'owner')) {
-          setAppView('admin');
+          setAdminRouteRequested(false);
         } else {
-          setIsLoginModalOpen(true);
+          setAdminRouteRequested(true);
         }
       }
     };
@@ -352,7 +403,8 @@ export default function App() {
     setAdminUser(normalizedAccount);
     setActiveUser(normalizedAccount);
     localStorage.setItem('srirahayu_db_admin', JSON.stringify(normalizedAccount));
-    localStorage.setItem('srirahayu_db_session_id', normalizedAccount.id);
+    writeSessionId(normalizedAccount.id);
+    setAdminRouteRequested(false);
     setUsers((prev) => {
       const exists = prev.some((u) => u.id === normalizedAccount.id || u.username === normalizedAccount.username);
       return exists ? prev : [normalizedAccount, ...prev];
@@ -362,7 +414,7 @@ export default function App() {
   // Handler beralih peran aktif / login
   const handleSwitchUser = (user) => {
     setActiveUser(user);
-    localStorage.setItem('srirahayu_db_session_id', user.id);
+    writeSessionId(user.id);
     if (user.role === 'tenant') {
       setActiveModule('tenant-portal');
     } else if (user.role === 'owner' && (activeModule === 'rooms' || activeModule === 'tenants' || activeModule === 'tenant-portal')) {
@@ -374,8 +426,10 @@ export default function App() {
 
   const handleLoginSuccess = (user) => {
     handleSwitchUser(user);
-    setIsLoginModalOpen(false);
     setAppView('admin');
+    setAdminRouteRequested(false);
+    // Setelah login berhasil: pastikan URL menunjuk ke /admin (dasbor pengelola)
+    navigateToAdminUrl();
   };
 
   // Login Portal Penghuni dari halaman publik
@@ -425,11 +479,10 @@ export default function App() {
 
   const handleLogout = () => {
     setActiveUser(null);
-    localStorage.setItem('srirahayu_db_session_id', 'logged_out');
+    clearSessionId();
     setAppView('public');
-    if (window.location.pathname.toLowerCase().startsWith('/admin') || window.location.hash || window.location.search) {
-      window.history.replaceState({}, '', '/');
-    }
+    setAdminRouteRequested(false);
+    navigateToPublicUrl();
   };
 
   // Akun Portal Penghuni dibuat otomatis untuk setiap penyewa aktif yang belum
@@ -487,22 +540,23 @@ export default function App() {
     setWaLogs((prev) => [...entries, ...prev]);
   };
 
-  // Handler masuk ke panel pengelola (via akses tersembunyi)
+  // Handler masuk ke panel pengelola (tombol "Masuk Pengelola" / tap rahasia
+  // footer / Ctrl+Shift+L) — semua diarahkan ke halaman /admin
   const handleGoToAdmin = () => {
-    if (!adminUser) {
-      setAppView('admin');
-      return;
-    }
+    navigateToAdminUrl();
+    setAppView('admin');
     if (activeUser && (activeUser.role === 'admin' || activeUser.role === 'owner')) {
-      setAppView('admin');
+      setAdminRouteRequested(false);
     } else {
-      setIsLoginModalOpen(true);
+      setAdminRouteRequested(true);
     }
   };
 
   // Handler beralih ke website publik
   const handleGoToPublic = () => {
     setAppView('public');
+    setAdminRouteRequested(false);
+    navigateToPublicUrl();
   };
 
   // Handler Reset Database ke Zero-Data (Pengosongan Bersih)
@@ -539,15 +593,6 @@ export default function App() {
           onGoToDashboard={handleGoToAdmin}
           onTenantLogin={() => setIsTenantLoginOpen(true)}
         />
-        {isLoginModalOpen && (
-          <LoginModal
-            isOpen={isLoginModalOpen}
-            onClose={() => setIsLoginModalOpen(false)}
-            users={users}
-            onLoginSuccess={handleLoginSuccess}
-            onResetPassword={handleResetPassword}
-          />
-        )}
         {isTenantLoginOpen && (
           <TenantLoginModal
             isOpen={isTenantLoginOpen}
@@ -561,21 +606,26 @@ export default function App() {
   }
 
   const currentSessionUser = activeUser;
-  if (!currentSessionUser) {
+  const isStaffSession =
+    currentSessionUser && (currentSessionUser.role === 'admin' || currentSessionUser.role === 'owner');
+
+  // ====== RENDER: HALAMAN LOGIN ADMIN PENUH (/admin) ======
+  // Tampil jika belum ada sesi pengelola, atau rute /admin diminta eksplisit
+  // oleh pengguna non-pengelola.
+  if (!currentSessionUser || (adminRouteRequested && !isStaffSession)) {
     return (
-      <div className="app-container" style={{ alignItems: 'center', justifyContent: 'center' }}>
+      <div className="app-container" style={{ alignItems: 'stretch', justifyContent: 'stretch' }}>
         {!adminUser ? (
           <AdminSetupModal
             isOpen={true}
             onCompleteSetup={handleCompleteAdminSetup}
           />
         ) : (
-          <LoginModal
-            isOpen={true}
-            onClose={handleGoToPublic}
+          <AdminLoginPage
             users={users}
             onLoginSuccess={handleLoginSuccess}
             onResetPassword={handleResetPassword}
+            onBackToPublic={handleGoToPublic}
           />
         )}
       </div>

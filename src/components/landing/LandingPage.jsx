@@ -338,6 +338,15 @@ export default function LandingPage({ rooms = [], roomTypes = [], onGoToDashboar
             <button
               type="button"
               className="btn btn-ghost pub-header-tenant-cta"
+              onClick={() => onGoToDashboard?.()}
+              title="Login pengelola: halaman khusus Admin & Pemilik"
+            >
+              <ShieldCheck size={16} />
+              <span>Masuk Pengelola</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost pub-header-tenant-cta"
               onClick={() => onTenantLogin?.()}
               title="Login penghuni: lihat tagihan & bayar online"
             >
@@ -384,6 +393,9 @@ export default function LandingPage({ rooms = [], roomTypes = [], onGoToDashboar
             </button>
             <button type="button" onClick={() => { onTenantLogin?.(); setMobileNavOpen(false); }}>
               <LogIn size={16} /> Portal Penghuni
+            </button>
+            <button type="button" onClick={() => { onGoToDashboard?.(); setMobileNavOpen(false); }}>
+              <ShieldCheck size={16} /> Masuk Pengelola
             </button>
           </div>
         )}
