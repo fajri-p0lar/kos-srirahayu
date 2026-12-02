@@ -333,6 +333,26 @@ export default function App() {
     }
   }, [users]);
 
+  // Sinkronkan tampilan saat tombol back/forward browser ditekan
+  // (popstate) — tanpa ini, URL berubah tapi appView tidak ikut.
+  useEffect(() => {
+    const handlePopState = () => {
+      const adminRequested = isAdminUrlRequested();
+      if (adminRequested) {
+        setAppView('admin');
+        const isStaff =
+          activeUser && (activeUser.role === 'admin' || activeUser.role === 'owner');
+        setAdminRouteRequested(!isStaff);
+      } else {
+        setAppView('public');
+        setAdminRouteRequested(false);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [activeUser]);
+
   // Shortcut keyboard tersembunyi pengelola: Ctrl + Shift + L → /admin
   useEffect(() => {
     const handleKeyDown = (e) => {
