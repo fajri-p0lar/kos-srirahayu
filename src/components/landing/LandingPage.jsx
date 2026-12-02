@@ -23,6 +23,7 @@ import {
   Home,
   ShieldAlert,
   Navigation,
+  LogIn,
 } from 'lucide-react';
 import { PROPERTY_INFO } from '../../data/mockData';
 import { formatRupiah, getRoomStatusBadge } from '../../utils/formatters';
@@ -207,7 +208,7 @@ function PublicRoomDetailModal({ roomType, rooms, onClose, onContact }) {
 /* -------------------------------------------------------------------------- */
 /*  Komponen Utama LandingPage (Gaya Mamikos)                                  */
 /* -------------------------------------------------------------------------- */
-export default function LandingPage({ rooms = [], roomTypes = [], onGoToDashboard }) {
+export default function LandingPage({ rooms = [], roomTypes = [], onGoToDashboard, onTenantLogin }) {
   const [selectedType, setSelectedType] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState('all'); // all | available
@@ -336,6 +337,15 @@ export default function LandingPage({ rooms = [], roomTypes = [], onGoToDashboar
           <div className="pub-header-actions">
             <button
               type="button"
+              className="btn btn-ghost pub-header-tenant-cta"
+              onClick={() => onTenantLogin?.()}
+              title="Login penghuni: lihat tagihan & bayar online"
+            >
+              <LogIn size={16} />
+              <span>Portal Penghuni</span>
+            </button>
+            <button
+              type="button"
               className="btn btn-emerald pub-header-cta"
               onClick={() => handleContact(null)}
             >
@@ -371,6 +381,9 @@ export default function LandingPage({ rooms = [], roomTypes = [], onGoToDashboar
             </button>
             <button type="button" onClick={() => { handleContact(null); setMobileNavOpen(false); }}>
               <MessageCircle size={16} /> Hubungi Pengelola
+            </button>
+            <button type="button" onClick={() => { onTenantLogin?.(); setMobileNavOpen(false); }}>
+              <LogIn size={16} /> Portal Penghuni
             </button>
           </div>
         )}

@@ -108,6 +108,34 @@ const fromDbTenant = (r) => ({
   createdAt: r.created_at,
 });
 
+const toDbAppUser = (u) => ({
+  id: u.id,
+  full_name: u.fullName || '',
+  username: u.username || '',
+  email: u.email || '',
+  phone: u.phone || '',
+  role: u.role || 'admin',
+  tenant_id: u.tenantId || null,
+  status: u.status || 'active',
+  password: u.password || '123456',
+  has_password: u.hasPassword ?? true,
+  created_at: u.createdAt || new Date().toISOString(),
+});
+
+const fromDbAppUser = (r) => ({
+  id: r.id,
+  fullName: r.full_name,
+  username: r.username,
+  email: r.email || '',
+  phone: r.phone || '',
+  role: r.role,
+  tenantId: r.tenant_id,
+  status: r.status,
+  password: r.password,
+  hasPassword: r.has_password,
+  createdAt: r.created_at,
+});
+
 const toDbBilling = (b) => ({
   id: b.id,
   invoice_number: b.invoiceNumber || b.id,
@@ -125,6 +153,9 @@ const toDbBilling = (b) => ({
   payment_date: b.paymentDate || null,
   payment_method: b.paymentMethod || null,
   payment_notes: b.paymentNotes || null,
+  midtrans_order_id: b.midtransOrderId || null,
+  midtrans_transaction_id: b.midtransTransactionId || null,
+  payment_link_sent_at: b.paymentLinkSentAt || null,
   notes: b.notes || '',
   last_reminded_date: b.lastRemindedDate || null,
   last_reminder_stage: b.lastReminderStage || null,
@@ -148,6 +179,9 @@ const fromDbBilling = (r) => ({
   paymentDate: r.payment_date,
   paymentMethod: r.payment_method,
   paymentNotes: r.payment_notes,
+  midtransOrderId: r.midtrans_order_id,
+  midtransTransactionId: r.midtrans_transaction_id,
+  paymentLinkSentAt: r.payment_link_sent_at,
   notes: r.notes,
   lastRemindedDate: r.last_reminded_date,
   lastReminderStage: r.last_reminder_stage,
@@ -200,13 +234,14 @@ const fromDbWaLog = (r) => ({
 
 export async function fetchAllCloudData() {
   if (!isCloudConfigured()) return null;
-  const [roomTypes, rooms, tenants, billings, expenses, waLogs] = await Promise.all([
+  const [roomTypes, rooms, tenants, billings, expenses, waLogs, appUsers] = await Promise.all([
     sbRequest('room_types?select=*'),
     sbRequest('rooms?select=*'),
     sbRequest('tenants?select=*'),
     sbRequest('billings?select=*'),
     sbRequest('expenses?select=*'),
     sbRequest('wa_logs?select=*&order=sent_at.desc'),
+    sbRequest('app_users?select=*&order=created_at.asc').catch(() => null),
   ]);
 
   return {
@@ -216,6 +251,7 @@ export async function fetchAllCloudData() {
     billings: (billings || []).map(fromDbBilling),
     expenses: (expenses || []).map(fromDbExpense),
     waLogs: (waLogs || []).map(fromDbWaLog),
+    appUsers: (appUsers || []).map(fromDbAppUser),
   };
 }
 
@@ -226,6 +262,7 @@ const TABLE_MAP = {
   billings: toDbBilling,
   expenses: toDbExpense,
   wa_logs: toDbWaLog,
+  app_users: toDbAppUser,
 };
 
 export async function syncTableToCloud(tableName, rows) {

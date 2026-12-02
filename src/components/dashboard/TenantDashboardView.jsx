@@ -1,5 +1,5 @@
-import React from 'react';
-import { User, ShieldCheck } from 'lucide-react';
+import React, { useState } from 'react';
+import { User, ShieldCheck, CreditCard, KeyRound, RefreshCw, Loader2, CheckCircle2, Info } from 'lucide-react';
 import {
   formatRupiah,
   formatDateIndo,
@@ -7,8 +7,20 @@ import {
   getBillingBreakdown,
 } from '../../utils/formatters';
 import { PROPERTY_INFO } from '../../data/mockData';
+import { payBilling, checkBillingStatus, pollUntilPaid } from '../../lib/paymentClient';
 
-export default function TenantDashboardView({ currentTenant, room, billings, onOpenInvoiceModal }) {
+export default function TenantDashboardView({
+  currentTenant,
+  room,
+  billings,
+  onOpenInvoiceModal,
+  onBillingPaidOnline,
+  onOpenPinChange,
+}) {
+  const [paying, setPaying] = useState(false);
+  const [payMsg, setPayMsg] = useState(null); // { type: 'info'|'error'|'success', text }
+  const [checking, setChecking] = useState(false);
+
   if (!currentTenant) {
     return (
       <div className="card p-6 text-center">
@@ -25,6 +37,57 @@ export default function TenantDashboardView({ currentTenant, room, billings, onO
   const activeBreakdown = getBillingBreakdown(activeBill);
   const roomNumberLabel = room?.number || currentTenant.roomNumber || currentTenant.lastRoomNumber || '-';
   const leaseStartDate = currentTenant.leaseStart || currentTenant.startDate;
+
+  const handlePayNow = async () => {
+    if (!activeBill || activeBill.status === 'paid') return;
+    setPaying(true);
+    setPayMsg(null);
+    try {
+      const { orderId } = await payBilling(activeBill.id);
+      // Halaman Duitku sudah terbuka di tab baru.
+      // Tampilkan pesan instruksi + mulai polling status.
+      setPayMsg({
+        type: 'info',
+        text: 'Halaman pembayaran Duitku telah dibuka di tab baru. Selesaikan pembayaran di sana, lalu klik "Cek Status Pembayaran" untuk memperbarui.',
+      });
+      // Polling otomatis sampai 2 menit
+      pollUntilPaid(activeBill.id, {
+        intervalMs: 5000,
+        timeoutMs: 120000,
+        onTick: (status) => {
+          if (status === 'paid') {
+            onBillingPaidOnline(activeBill.id, orderId);
+            setPayMsg({ type: 'success', text: 'Pembayaran terkonfirmasi. Tagihan Anda kini LUNAS!' });
+          }
+        },
+      }).catch(() => {});
+    } catch (err) {
+      setPayMsg({ type: 'error', text: err.message || 'Terjadi kesalahan saat membuka pembayaran.' });
+    } finally {
+      setPaying(false);
+    }
+  };
+
+  const handleCheckStatus = async () => {
+    if (!activeBill) return;
+    setChecking(true);
+    try {
+      const { status, midtransStatus } = await checkBillingStatus(activeBill.id);
+      if (status === 'paid') {
+        onBillingPaidOnline(activeBill.id, activeBill.midtransOrderId);
+        setPayMsg({ type: 'success', text: 'Pembayaran terkonfirmasi. Tagihan LUNAS.' });
+      } else {
+        setPayMsg({
+          type: 'info',
+          text: `Status saat ini: belum lunas${midtransStatus ? ` (Midtrans: ${midtransStatus})` : ''}.`,
+        });
+      }
+    } catch (err) {
+      setPayMsg({ type: 'error', text: err.message || 'Gagal mengecek status.' });
+    } finally {
+      setChecking(false);
+    }
+  };
 
   return (
     <div className="tenant-view-container animate-fade-in">
@@ -74,6 +137,21 @@ export default function TenantDashboardView({ currentTenant, room, billings, onO
                 <span className="detail-val">Bulanan (Tiap Tanggal 10)</span>
               </div>
             </div>
+
+            <div className="divider my-4"></div>
+
+            {/* Keamanan Akun */}
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm w-full"
+              onClick={onOpenPinChange}
+            >
+              <KeyRound size={16} />
+              <span>Ganti PIN Akun</span>
+            </button>
+            <p className="text-xs text-muted mt-2" style={{ textAlign: 'center' }}>
+              Perubahan data profil hanya dapat dilakukan oleh pengelola.
+            </p>
           </div>
         </div>
 
@@ -116,8 +194,82 @@ export default function TenantDashboardView({ currentTenant, room, billings, onO
                   </div>
                 </div>
 
-                <div className="bank-info-box mt-4">
-                  <span className="text-xs font-semibold text-slate-700">Petunjuk Pembayaran Transfer:</span>
+                {/* Pembayaran Online Midtrans */}
+                {activeBill.status !== 'paid' ? (
+                  <div style={{ marginTop: '1rem' }}>
+                    <button
+                      type="button"
+                      className="btn btn-primary w-full"
+                      onClick={handlePayNow}
+                      disabled={paying}
+                    >
+                      {paying ? <Loader2 size={16} className="spin" /> : <CreditCard size={16} />}
+                      <span>{paying ? 'Membuka Pembayaran…' : 'Bayar Sekarang (Online)'}</span>
+                    </button>
+                    <p className="text-xs text-muted mt-2" style={{ textAlign: 'center' }}>
+                      QRIS, Virtual Account, GoPay, OVO, Dana, Alfamart/Indomaret — diproses Duitku.
+                    </p>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm w-full mt-2"
+                      onClick={handleCheckStatus}
+                      disabled={checking}
+                    >
+                      {checking ? <Loader2 size={14} className="spin" /> : <RefreshCw size={14} />}
+                      <span>Cek Status Pembayaran</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      padding: '0.75rem 1rem',
+                      marginTop: '1rem',
+                      background: '#ecfdf5',
+                      border: '1px solid #6ee7b7',
+                      borderRadius: 'var(--radius-md, 10px)',
+                      color: '#047857',
+                      fontSize: '0.875rem',
+                    }}
+                  >
+                    <CheckCircle2 size={18} />
+                    Tagihan bulan ini sudah LUNAS. Terima kasih!
+                  </div>
+                )}
+
+                {payMsg && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: '0.5rem',
+                      alignItems: 'flex-start',
+                      padding: '0.75rem 1rem',
+                      marginTop: '0.75rem',
+                      borderRadius: 'var(--radius-md, 10px)',
+                      fontSize: '0.8125rem',
+                      border: '1px solid',
+                      ...(payMsg.type === 'success'
+                        ? { background: '#ecfdf5', borderColor: '#6ee7b7', color: '#047857' }
+                        : payMsg.type === 'error'
+                        ? { background: '#fef2f2', borderColor: '#fca5a5', color: '#b91c1c' }
+                        : { background: '#eff6ff', borderColor: '#93c5fd', color: '#1d4ed8' }),
+                    }}
+                  >
+                    {payMsg.type === 'success' ? (
+                      <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+                    ) : (
+                      <Info size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+                    )}
+                    <span>{payMsg.text}</span>
+                  </div>
+                )}
+
+                <div className="divider my-3"></div>
+
+                <div className="bank-info-box">
+                  <span className="text-xs font-semibold text-slate-700">Alternatif — Transfer Manual:</span>
                   <p className="text-xs text-slate-600 mt-1">
                     Silakan transfer ke rekening <strong>{PROPERTY_INFO.bankAccount.bank} {PROPERTY_INFO.bankAccount.accountNumber}</strong> a.n <strong>{PROPERTY_INFO.bankAccount.accountHolder}</strong>.
                   </p>
@@ -126,9 +278,9 @@ export default function TenantDashboardView({ currentTenant, room, billings, onO
                   </p>
                 </div>
 
-                <button 
-                  type="button" 
-                  className="btn btn-primary btn-sm w-full mt-4"
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm w-full mt-4"
                   onClick={() => onOpenInvoiceModal(activeBill)}
                 >
                   Lihat Kuitansi / Rincian Tagihan
@@ -155,6 +307,7 @@ export default function TenantDashboardView({ currentTenant, room, billings, onO
                 <th>Periode</th>
                 <th>Jatuh Tempo</th>
                 <th>Nominal</th>
+                <th>Metode</th>
                 <th>Status</th>
                 <th>Tanggal Bayar</th>
                 <th className="text-right">Aksi</th>
@@ -169,6 +322,9 @@ export default function TenantDashboardView({ currentTenant, room, billings, onO
                     <td>{b.period}</td>
                     <td>{formatDateIndo(b.dueDate)}</td>
                     <td className="font-semibold">{formatRupiah(b.totalAmount)}</td>
+                    <td>
+                      <span className="text-xs">{b.paymentMethod || '-'}</span>
+                    </td>
                     <td>
                       <span className={`badge ${badge.className}`}>
                         <span className="badge-dot"></span>

@@ -12,7 +12,9 @@ import InvoiceDetailModal from './components/dashboard/InvoiceDetailModal';
 import UpcomingModulePlaceholder from './components/common/UpcomingModulePlaceholder';
 import AdminSetupModal from './components/auth/AdminSetupModal';
 import LoginModal from './components/auth/LoginModal';
+import TenantLoginModal from './components/auth/TenantLoginModal';
 import LandingPage from './components/landing/LandingPage';
+import TenantPinChangeModal from './components/dashboard/TenantPinChangeModal';
 import { toYearMonthKey } from './utils/formatters';
 import {
   isCloudConfigured,
@@ -123,11 +125,19 @@ export default function App() {
     const hasFajri = loaded.some((u) => u.id === ADMIN_DEFAULT_PROFILE.id || u.username === ADMIN_DEFAULT_PROFILE.username);
     return hasFajri ? loaded : [ADMIN_DEFAULT_PROFILE, ...loaded];
   });
+  const usersRef = useRef(users);
+  useEffect(() => {
+    usersRef.current = users;
+  }, [users]);
 
   const [cloudStatus, setCloudStatus] = useState(() =>
     isCloudConfigured() ? 'syncing' : 'local'
   );
   const cloudReadyRef = useRef(!isCloudConfigured());
+
+  // Login Portal Penghuni (halaman publik)
+  const [isTenantLoginOpen, setIsTenantLoginOpen] = useState(false);
+  const [isTenantPinModalOpen, setIsTenantPinModalOpen] = useState(false);
 
   // Sesi aktif: harus login eksplisit (tidak otomatis masuk dari halaman pelanggan)
   const [activeUser, setActiveUser] = useState(() => {
@@ -191,6 +201,23 @@ export default function App() {
           ]);
         }
 
+        // Akun aplikasi (admin/owner/penghuni) — sinkron dua arah
+        if (cloud.appUsers && cloud.appUsers.length > 0) {
+          setUsers((prev) => {
+            // Cloud menang untuk akun tenant (dipakai lintas perangkat);
+            // akun admin utama lokal tetap dipertahankan.
+            const byId = new Map();
+            cloud.appUsers.forEach((u) => byId.set(u.id, u));
+            prev.forEach((u) => {
+              if (u.role === 'admin' || u.role === 'owner') byId.set(u.id, u);
+            });
+            return Array.from(byId.values());
+          });
+        } else {
+          // Belum ada akun di cloud: seed akun lokal saat ini
+          syncTableToCloud('app_users', usersRef.current).catch(() => {});
+        }
+
         cloudReadyRef.current = true;
         setCloudStatus('connected');
       } catch {
@@ -252,6 +279,9 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem('srirahayu_db_users', JSON.stringify(users));
+    if (cloudReadyRef.current && isCloudConfigured()) {
+      syncTableToCloud('app_users', users).catch(() => {});
+    }
   }, [users]);
 
   // Shortcut keyboard tersembunyi pengelola: Ctrl + Shift + L
@@ -348,6 +378,40 @@ export default function App() {
     setAppView('admin');
   };
 
+  // Login Portal Penghuni dari halaman publik
+  const handleTenantLoginSuccess = (user) => {
+    handleSwitchUser(user);
+    setIsTenantLoginOpen(false);
+    setAppView('admin');
+  };
+
+  // Ganti PIN akun penghuni (dari dalam portal)
+  const handleTenantChangePin = (newPin) => {
+    if (!activeUser) return;
+    setUsers((prev) =>
+      prev.map((u) => (u.id === activeUser.id ? { ...u, password: newPin } : u))
+    );
+  };
+
+  // Tagihan terkonfirmasi lunas lewat Midtrans (Snap onSuccess / polling status)
+  const handleBillingPaidOnline = (billingId, orderId) => {
+    const today = new Date().toISOString().split('T')[0];
+    setBillings((prev) =>
+      prev.map((b) =>
+        b.id === billingId && b.status !== 'paid'
+          ? {
+              ...b,
+              status: 'paid',
+              paymentDate: today,
+              paymentMethod: 'Midtrans (Online)',
+              paymentNotes: `Order ${orderId || ''}`.trim(),
+              midtransOrderId: orderId || b.midtransOrderId || null,
+            }
+          : b
+      )
+    );
+  };
+
   const handleResetPassword = (userId, newPassword) => {
     setUsers((prev) =>
       prev.map((u) => (u.id === userId ? { ...u, password: newPassword, hasPassword: true } : u))
@@ -367,6 +431,52 @@ export default function App() {
       window.history.replaceState({}, '', '/');
     }
   };
+
+  // Akun Portal Penghuni dibuat otomatis untuk setiap penyewa aktif yang belum
+  // punya akun. Login: nomor WhatsApp + PIN (default 123456, ganti di portal).
+  const [autoAccountMsg, setAutoAccountMsg] = useState(null);
+  useEffect(() => {
+    const linkedTenantIds = new Set(
+      users.filter((u) => u.role === 'tenant' && u.tenantId).map((u) => u.tenantId)
+    );
+    const missing = tenants.filter(
+      (t) => t.status === 'active' && !linkedTenantIds.has(t.id) && t.phone
+    );
+    if (missing.length === 0) return;
+
+    const slug = (name = '') =>
+      name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 12) || 'penghuni';
+
+    const newAccounts = missing.map((t) => ({
+      id: `user-tenant-${t.id}`,
+      fullName: t.name,
+      username: `${slug(t.name)}-${t.id.replace(/[^a-z0-9]/gi, '').slice(-4)}`,
+      email: '',
+      phone: t.phone,
+      role: 'tenant',
+      tenantId: t.id,
+      status: 'active',
+      password: '123456',
+      hasPassword: true,
+      createdAt: new Date().toISOString(),
+    }));
+
+    setUsers((prev) => {
+      const ids = new Set(prev.map((u) => u.id));
+      const add = newAccounts.filter((u) => !ids.has(u.id));
+      return add.length > 0 ? [...prev, ...add] : prev;
+    });
+    setAutoAccountMsg(
+      `Akun portal dibuat untuk ${missing.length} penyewa (PIN default 123456 — mohon ganti saat login pertama).`
+    );
+  }, [tenants, users]);
+
+  useEffect(() => {
+    if (autoAccountMsg) {
+      const t = setTimeout(() => setAutoAccountMsg(null), 8000);
+      return () => clearTimeout(t);
+    }
+  }, [autoAccountMsg]);
 
   const handleAddWaLog = (entry) => {
     setWaLogs((prev) => [entry, ...prev]);
@@ -427,6 +537,7 @@ export default function App() {
           rooms={rooms}
           roomTypes={roomTypes}
           onGoToDashboard={handleGoToAdmin}
+          onTenantLogin={() => setIsTenantLoginOpen(true)}
         />
         {isLoginModalOpen && (
           <LoginModal
@@ -435,6 +546,14 @@ export default function App() {
             users={users}
             onLoginSuccess={handleLoginSuccess}
             onResetPassword={handleResetPassword}
+          />
+        )}
+        {isTenantLoginOpen && (
+          <TenantLoginModal
+            isOpen={isTenantLoginOpen}
+            onClose={() => setIsTenantLoginOpen(false)}
+            users={users}
+            onLoginSuccess={handleTenantLoginSuccess}
           />
         )}
       </>
@@ -476,6 +595,26 @@ export default function App() {
   // ====== RENDER: MODE ADMIN / OWNER / PORTAL PENGHUNI ======
   return (
     <div className="app-container">
+      {autoAccountMsg && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: '1rem',
+            right: '1rem',
+            zIndex: 1200,
+            maxWidth: '340px',
+            padding: '0.75rem 1rem',
+            background: '#eff6ff',
+            border: '1px solid #93c5fd',
+            borderRadius: '10px',
+            color: '#1d4ed8',
+            fontSize: '0.8125rem',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.08)',
+          }}
+        >
+          {autoAccountMsg}
+        </div>
+      )}
       <div className="flex w-full">
         <Sidebar
           activeModule={activeModule}
@@ -503,6 +642,8 @@ export default function App() {
                 room={activeTenantRoom}
                 billings={billings}
                 onOpenInvoiceModal={(bill) => setTenantInvoiceModal(bill)}
+                onBillingPaidOnline={handleBillingPaidOnline}
+                onOpenPinChange={() => setIsTenantPinModalOpen(true)}
               />
               {tenantInvoiceModal && (
                 <InvoiceDetailModal
@@ -510,6 +651,12 @@ export default function App() {
                   onClose={() => setTenantInvoiceModal(null)}
                 />
               )}
+              <TenantPinChangeModal
+                isOpen={isTenantPinModalOpen}
+                onClose={() => setIsTenantPinModalOpen(false)}
+                currentUser={currentSessionUser}
+                onChangePin={handleTenantChangePin}
+              />
             </div>
           ) : activeModule === 'dashboard' ? (
             <DashboardPage

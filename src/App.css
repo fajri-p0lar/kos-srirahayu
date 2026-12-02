@@ -2848,3 +2848,46 @@
   flex: 1;
   justify-content: center;
 }
+
+/* ===== Modul Pembayaran Online: animasi ikon loading ===== */
+@keyframes sr-spin {
+  to { transform: rotate(360deg); }
+}
+.spin {
+  animation: sr-spin 1s linear infinite;
+}
+
+/* Tombol sekunder portal penghuni di header publik */
+.pub-header-tenant-cta {
+  border: 1px solid var(--slate-300, #cbd5e1);
+  color: var(--slate-700, #334155);
+  background: transparent;
+  padding: 0.5rem 0.9rem;
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+.pub-header-tenant-cta:hover {
+  background: var(--slate-100, #f1f5f9);
+}
+
+/* Ikon di dalam input login penghuni */
+.input-with-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.input-with-icon .form-input {
+  padding-left: 2.25rem;
+  width: 100%;
+}
+.input-with-icon .input-icon {
+  position: absolute;
+  left: 0.75rem;
+  color: var(--slate-400, #94a3b8);
+  pointer-events: none;
+}

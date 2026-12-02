@@ -59,6 +59,9 @@ create table if not exists public.billings (
   payment_date text,
   payment_method text,
   payment_notes text,
+  midtrans_order_id text,
+  midtrans_transaction_id text,
+  payment_link_sent_at timestamptz,
   notes text,
   last_reminded_date text,
   last_reminder_stage text,
@@ -88,9 +91,29 @@ create table if not exists public.wa_logs (
   sent_at timestamptz not null default now()
 );
 
+create table if not exists public.app_users (
+  id text primary key,
+  full_name text not null,
+  username text not null,
+  email text,
+  phone text not null default '',
+  role text not null default 'admin',
+  tenant_id text,
+  status text not null default 'active',
+  password text not null default '123456',
+  has_password boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 -- Index untuk query cepat cron jatuh tempo harian
 create index if not exists idx_billings_status_due on public.billings (status, due_date);
 create index if not exists idx_wa_logs_sent_at on public.wa_logs (sent_at desc);
+create unique index if not exists idx_billings_midtrans_order
+  on public.billings (midtrans_order_id)
+  where midtrans_order_id is not null;
+create index if not exists idx_app_users_role on public.app_users (role, status);
+create index if not exists idx_app_users_phone on public.app_users (phone);
 
 -- ============================================================================
 -- Kebijakan RLS dasar (untuk aplikasi front-end + serverless cron)
@@ -103,6 +126,10 @@ alter table public.tenants enable row level security;
 alter table public.billings enable row level security;
 alter table public.expenses enable row level security;
 alter table public.wa_logs enable row level security;
+alter table public.app_users enable row level security;
+
+drop policy if exists "Allow anon access app_users" on public.app_users;
+create policy "Allow anon access app_users" on public.app_users for all using (true) with check (true);
 
 drop policy if exists "Allow anon access room_types" on public.room_types;
 create policy "Allow anon access room_types" on public.room_types for all using (true) with check (true);
