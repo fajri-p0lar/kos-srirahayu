@@ -8,7 +8,8 @@ import {
   ShieldAlert,
   Globe,
   Lock,
-  UserCheck
+  UserCheck,
+  X
 } from 'lucide-react';
 
 const CURRENT_YEAR = new Date().getFullYear();
@@ -18,6 +19,8 @@ export default function Sidebar({
   onSelectModule,
   onGoToPublic,
   activeRole = 'admin',
+  isMobileOpen = false,
+  onCloseMobile,
 }) {
   const allModules = [
     {
@@ -74,51 +77,70 @@ export default function Sidebar({
         }));
 
   return (
-    <aside className="sidebar">
-      {/* Brand */}
-      <div className="sidebar-brand-wrap">
-        <div className="sidebar-brand-icon">
-          <BedDouble size={18} />
-        </div>
-        <span className="sidebar-brand-label">Kos Srirahayu</span>
-      </div>
-
-      {/* Nav */}
-      <nav className="sidebar-nav">
-        {modules.map((m) => {
-          const Icon = m.icon;
-          const isActive = activeModule === m.id;
-          const isLocked = !m.available;
-
-          return (
+    <>
+      {isMobileOpen && (
+        <div
+          className="sidebar-backdrop"
+          onClick={onCloseMobile}
+          aria-hidden="true"
+        />
+      )}
+      <aside className={`sidebar ${isMobileOpen ? 'sidebar-open' : ''}`}>
+        {/* Brand */}
+        <div className="sidebar-brand-wrap">
+          <div className="sidebar-brand-icon">
+            <BedDouble size={18} />
+          </div>
+          <span className="sidebar-brand-label">Kos Srirahayu</span>
+          {onCloseMobile && (
             <button
-              key={m.id}
               type="button"
-              className={`nav-item ${isActive ? 'nav-item-active' : ''} ${isLocked ? 'nav-item-locked' : ''}`}
-              onClick={() => !isLocked && onSelectModule(m.id)}
-              title={isLocked ? 'Akses dibatasi untuk peran ini' : m.title}
-              disabled={isLocked}
+              className="sidebar-close-btn"
+              onClick={onCloseMobile}
+              aria-label="Tutup menu navigasi"
             >
-              <Icon size={17} className="nav-icon" />
-              <span className="nav-label">{m.title}</span>
-              {isLocked && <Lock size={12} className="nav-lock-icon" />}
+              <X size={18} />
             </button>
-          );
-        })}
-      </nav>
+          )}
+        </div>
 
-      {/* Website publik link */}
-      <div className="sidebar-footer">
-        <button
-          type="button"
-          className="pub-link-btn"
-          onClick={onGoToPublic}
-        >
-          <Globe size={15} />
-          <span>Lihat Website Publik</span>
-        </button>
-        <p className="sidebar-copy">© {CURRENT_YEAR} Kos Srirahayu</p>
-      </div>
-    </aside>
+        {/* Nav */}
+        <nav className="sidebar-nav">
+          {modules.map((m) => {
+            const Icon = m.icon;
+            const isActive = activeModule === m.id;
+            const isLocked = !m.available;
+
+            return (
+              <button
+                key={m.id}
+                type="button"
+                className={`nav-item ${isActive ? 'nav-item-active' : ''} ${isLocked ? 'nav-item-locked' : ''}`}
+                onClick={() => !isLocked && onSelectModule(m.id)}
+                title={isLocked ? 'Akses dibatasi untuk peran ini' : m.title}
+                disabled={isLocked}
+              >
+                <Icon size={17} className="nav-icon" />
+                <span className="nav-label">{m.title}</span>
+                {isLocked && <Lock size={12} className="nav-lock-icon" />}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Website publik link */}
+        <div className="sidebar-footer">
+          <button
+            type="button"
+            className="pub-link-btn"
+            onClick={onGoToPublic}
+          >
+            <Globe size={15} />
+            <span>Lihat Website Publik</span>
+          </button>
+          <p className="sidebar-copy">© {CURRENT_YEAR} Kos Srirahayu</p>
+        </div>
+      </aside>
+    </>
   );
 }

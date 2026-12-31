@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, Globe, ShieldCheck, LogOut } from 'lucide-react';
+import { Bell, Globe, ShieldCheck, LogOut, Menu } from 'lucide-react';
 
 const ROLE_LABELS = {
   owner: 'Owner',
@@ -16,6 +16,7 @@ export default function Navbar({
   onGoToPublic,
   onOpenNotifications,
   onLogout,
+  onToggleMobileMenu,
 }) {
   const currentUser = activeUser || adminUser;
   const activeUsers = users.filter((u) => u.status !== 'inactive');
@@ -23,6 +24,16 @@ export default function Navbar({
   return (
     <header className="navbar">
       <div className="navbar-brand">
+        {onToggleMobileMenu && (
+          <button
+            type="button"
+            className="navbar-menu-btn"
+            onClick={onToggleMobileMenu}
+            aria-label="Buka menu navigasi"
+          >
+            <Menu size={20} />
+          </button>
+        )}
         <h1 className="brand-name">Kos Srirahayu</h1>
         <span className="brand-divider" />
         <span className="brand-subtitle">
@@ -36,20 +47,8 @@ export default function Navbar({
 
       <div className="navbar-actions">
         {activeUsers.length > 1 && onSwitchUser && (
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              padding: '0.25rem 0.5rem',
-              borderRadius: '8px',
-              border: '1px solid var(--slate-200)',
-              background: 'var(--slate-50)',
-              fontSize: '0.75rem',
-            }}
-            title="Ganti sesi pengguna"
-          >
-            <ShieldCheck size={14} className="text-primary" />
+          <div className="navbar-role-switcher" title="Ganti sesi pengguna">
+            <ShieldCheck size={14} className="text-primary shrink-0" />
             <select
               aria-label="Pilih Sesi Pengguna"
               value={currentUser?.id || ''}
@@ -57,16 +56,7 @@ export default function Navbar({
                 const picked = activeUsers.find((u) => u.id === e.target.value);
                 if (picked) onSwitchUser(picked);
               }}
-              style={{
-                border: 'none',
-                background: 'transparent',
-                fontFamily: 'inherit',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                color: 'var(--slate-700)',
-                outline: 'none',
-                cursor: 'pointer',
-              }}
+              className="navbar-role-select"
             >
               {activeUsers.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -79,12 +69,13 @@ export default function Navbar({
 
         <button
           type="button"
-          className="navbar-action-btn"
+          className="navbar-action-btn navbar-website-btn"
           onClick={onGoToPublic}
           title="Lihat halaman publik"
+          aria-label="Lihat halaman publik"
         >
           <Globe size={16} />
-          <span>Website</span>
+          <span className="navbar-btn-label">Website</span>
         </button>
 
         {currentUser?.role !== 'tenant' && (
@@ -97,30 +88,12 @@ export default function Navbar({
                 ? `${overdueCount} tagihan terlambat — buka Notifikasi WhatsApp`
                 : 'Notifikasi WhatsApp'
             }
+            aria-label="Notifikasi WhatsApp"
             style={{ position: 'relative' }}
           >
             <Bell size={16} />
             {overdueCount > 0 && (
-              <span
-                style={{
-                  position: 'absolute',
-                  top: '-4px',
-                  right: '-4px',
-                  minWidth: '16px',
-                  height: '16px',
-                  borderRadius: '9999px',
-                  background: '#e11d48',
-                  color: '#fff',
-                  fontSize: '0.625rem',
-                  fontWeight: 800,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  padding: '0 4px',
-                }}
-              >
-                {overdueCount}
-              </span>
+              <span className="navbar-notif-badge">{overdueCount}</span>
             )}
           </button>
         )}
@@ -137,13 +110,14 @@ export default function Navbar({
         {onLogout && (
           <button
             type="button"
-            className="navbar-action-btn"
+            className="navbar-action-btn navbar-logout-btn"
             onClick={onLogout}
             title="Keluar dari sesi"
+            aria-label="Keluar dari sesi"
             style={{ color: 'var(--rose-600)' }}
           >
             <LogOut size={15} />
-            <span>Keluar</span>
+            <span className="navbar-btn-label">Keluar</span>
           </button>
         )}
       </div>

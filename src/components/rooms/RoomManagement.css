@@ -525,7 +525,8 @@
   border-radius: var(--radius-xl);
   border: 1px solid var(--slate-200);
   box-shadow: var(--shadow-xs);
-  overflow: hidden;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .room-table {
@@ -597,7 +598,7 @@
 
 .room-gallery-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 1.25rem;
   width: 100%;
 }
@@ -694,7 +695,7 @@
 /* Room Type Card Layout */
 .room-types-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 1.5rem;
 }
 
@@ -958,20 +959,109 @@
 /* Responsive adjustments */
 @media (max-width: 768px) {
   .room-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .module-header-banner {
     flex-direction: column;
     align-items: flex-start;
+    padding: 1.125rem;
+    border-radius: var(--radius-lg);
+    gap: 1rem;
+  }
+  .module-header-info {
+    align-items: flex-start;
+    gap: 0.875rem;
+  }
+  .module-header-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    flex-shrink: 0;
+  }
+  .module-header-title {
+    font-size: 1.125rem;
+    flex-wrap: wrap;
+  }
+  .module-header-desc {
+    font-size: 0.8rem;
+  }
+  .module-header-actions {
+    width: 100%;
+  }
+  .module-header-actions .btn {
+    flex: 1;
+    justify-content: center;
+  }
+  .room-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+  .room-stat-card {
+    padding: 0.875rem;
+    gap: 0.75rem;
+  }
+  .room-stat-val {
+    font-size: 1.25rem;
+  }
+  .room-tabs-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .room-tabs-group {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 0.125rem;
+  }
+  .room-tab-btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 0.45rem 0.75rem;
+    font-size: 0.8rem;
+  }
+  .room-view-toggle {
+    align-self: flex-end;
   }
   .room-filter-toolbar {
     flex-direction: column;
     align-items: stretch;
+    padding: 0.875rem;
+  }
+  .filter-left-controls {
+    width: 100%;
   }
   .search-input-wrap {
+    min-width: 0;
     max-width: 100%;
+    width: 100%;
+    flex: 1 1 100%;
+  }
+  .filter-select {
+    flex: 1;
+    min-width: 130px;
   }
   .facility-checklist {
     grid-template-columns: 1fr;
+  }
+  .type-amenities-list {
+    grid-template-columns: 1fr;
+  }
+  .type-occupancy-summary {
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+  }
+  .room-card-actions {
+    flex-wrap: wrap;
+  }
+  .room-table th,
+  .room-table td {
+    padding: 0.75rem 0.875rem;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 400px) {
+  .room-stats-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -177,28 +177,9 @@ export default function AdminLoginPage({
     : '#';
 
   return (
-    <div
-      className="admin-login-page"
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-      }}
-    >
+    <div className="admin-login-page">
       {/* ===== Panel kiri: brand / info kos ===== */}
-      <div
-        className="admin-login-brand"
-        style={{
-          flex: '1 1 46%',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          padding: '3rem',
-          color: '#e2e8f0',
-          background:
-            'linear-gradient(160deg, rgba(37,99,235,0.25) 0%, rgba(15,23,42,0) 55%), linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-        }}
-      >
+      <div className="admin-login-brand">
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           <div
             style={{
@@ -278,28 +259,8 @@ export default function AdminLoginPage({
       </div>
 
       {/* ===== Panel kanan: form login ===== */}
-      <div
-        className="admin-login-form-panel"
-        style={{
-          flex: '1 1 54%',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '2rem',
-          background: '#f8fafc',
-        }}
-      >
-        <div
-          className="admin-login-card"
-          style={{
-            width: '100%',
-            maxWidth: '440px',
-            background: '#fff',
-            borderRadius: '16px',
-            boxShadow: '0 24px 60px rgba(15,23,42,0.18)',
-            overflow: 'hidden',
-          }}
-        >
+      <div className="admin-login-form-panel">
+        <div className="admin-login-card">
           <div
             style={{
               background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',

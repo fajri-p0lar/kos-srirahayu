@@ -200,6 +200,7 @@ export default function App() {
     return 'public';
   });
   const [activeModule, setActiveModule] = useState('dashboard');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [tenantInvoiceModal, setTenantInvoiceModal] = useState(null);
 
   // Rute login admin (/admin) diminta secara eksplisit: tampilkan halaman login
@@ -574,6 +575,7 @@ export default function App() {
 
   // Handler beralih ke website publik
   const handleGoToPublic = () => {
+    setMobileMenuOpen(false);
     setAppView('public');
     setAdminRouteRequested(false);
     navigateToPublicUrl();
@@ -666,31 +668,21 @@ export default function App() {
   return (
     <div className="app-container">
       {autoAccountMsg && (
-        <div
-          style={{
-            position: 'fixed',
-            bottom: '1rem',
-            right: '1rem',
-            zIndex: 1200,
-            maxWidth: '340px',
-            padding: '0.75rem 1rem',
-            background: '#eff6ff',
-            border: '1px solid #93c5fd',
-            borderRadius: '10px',
-            color: '#1d4ed8',
-            fontSize: '0.8125rem',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.08)',
-          }}
-        >
+        <div className="auto-account-toast">
           {autoAccountMsg}
         </div>
       )}
-      <div className="flex w-full">
+      <div className="app-shell">
         <Sidebar
           activeModule={activeModule}
-          onSelectModule={(id) => setActiveModule(id)}
+          onSelectModule={(id) => {
+            setActiveModule(id);
+            setMobileMenuOpen(false);
+          }}
           onGoToPublic={handleGoToPublic}
           activeRole={activeRole}
+          isMobileOpen={mobileMenuOpen}
+          onCloseMobile={() => setMobileMenuOpen(false)}
         />
 
         <div className="main-content">
@@ -703,6 +695,7 @@ export default function App() {
             onGoToPublic={handleGoToPublic}
             onOpenNotifications={() => setActiveModule('whatsapp')}
             onLogout={handleLogout}
+            onToggleMobileMenu={() => setMobileMenuOpen((prev) => !prev)}
           />
 
           {activeRole === 'tenant' ? (

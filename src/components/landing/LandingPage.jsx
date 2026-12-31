@@ -24,6 +24,7 @@ import {
   ShieldAlert,
   Navigation,
   LogIn,
+  Menu,
 } from 'lucide-react';
 import { PROPERTY_INFO } from '../../data/mockData';
 import { formatRupiah, getRoomStatusBadge } from '../../utils/formatters';
@@ -367,9 +368,10 @@ export default function LandingPage({ rooms = [], roomTypes = [], onGoToDashboar
           <button
             type="button"
             className="pub-mobile-toggle"
+            aria-label={mobileNavOpen ? 'Tutup menu' : 'Buka menu'}
             onClick={() => setMobileNavOpen(!mobileNavOpen)}
           >
-            {mobileNavOpen ? <X size={22} /> : <BedDouble size={22} />}
+            {mobileNavOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
         </div>
 
